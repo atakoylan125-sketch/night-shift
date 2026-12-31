@@ -402,7 +402,7 @@ function botHead(t,x,headY,headZ,c,signal,r,active){
  B(x,headY+9,headZ,1,3,1,ink);B(x,headY+12,headZ,2.5,2.5,2.5,signal,1)
 }
 function bot(t,p,k,dt){
- const {x,z}=p,working=busy(p.name),online=!!window.deskReady?.(p.name),active=working||online,waiting=!k&&awaiting()
+ const {x,z}=p,working=busy(p.name),online=exaRack.pose.requester===p.name,active=working||online,waiting=!k&&awaiting()
  const c=p.color,led=waiting?'ffbf52':p.led
  p.rest=clamp(p.rest+(active||waiting?-4.5:1.5)*dt,0,1)
  const called=exaRack.pose.requester===p.name
@@ -421,7 +421,7 @@ function bot(t,p,k,dt){
  B(x-lean*1.67,13,z-2-r*3.5+lean,7,3.7,7,c)
  // Forearms span the desk edge. The sleeping head settles on both hands.
  for(let side of [-1,1]){
-  const tap=active&&!turn?(1-r)*(.55+.55*sin((working?15:6)*t+side*1.55)*(working?1:.55)):0
+  const tap=working&&!turn?(1-r)*(.55+.55*sin((working?15:6)*t+side*1.55)*(working?1:.55)):0
   const hand=x+side*(4.1-r*1.2+(active?.65*sin(4*t+side):0))
   B(x+side*5.3,11,z-2,3,4,4,c)
   B(x+side*5.3,13.1,z-5.6,3,2.1,8,'fff0d9')
@@ -474,7 +474,7 @@ function sleepMarks(t,p,k){
   ctx.restore()
   return
  }
- if(p.rest<.6||(!k&&Date.now()<replyEndedUntil)||(!k&&awaiting())||busy(p.name)||window.deskReady?.(p.name))return
+ if(p.rest<.6||(!k&&Date.now()<replyEndedUntil)||(!k&&awaiting())||busy(p.name)||exaRack.pose.requester===p.name)return
  const [x,y]=project(...p.crown)
  const unit=clamp(round(S*.41),1,3)
  ctx.save()

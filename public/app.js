@@ -189,8 +189,8 @@ const hitList=()=>[
  [slateX,25+7*slateScale,slateZ,5,5,'slate','Clapperboard'],
  [-43.1,32,-39,10.7,7.4,'tablet',tablet.active?'iPad · X tab':'iPad · X feed'],
  [cat.x,11,cat.z,12,14,'cat','Call Panter'],
- ...team.map(p=>{const pos=p;return [pos.x,15,pos.z,13,14,p.name,callerView?'Replay with '+p.name:p.name+' · Open tasks']}),
- ...team.map(p=>[p.x,20,frontZ(39),14,14,p.name,callerView?'Replay with '+p.name:p.name+' · Open tasks']),[-18,28,-31,39,21,'work','Work desk'],[-91,27,-3,17,18,'coffee','Make coffee'],[79,15,-24,29,19,'bed','Rest'],[53,26,frontZ(57),10,8,'sound','Ambient sound']]
+ ...team.map(p=>{const pos=p;return [pos.x,15,pos.z,13,14,p.name,displayName(p.name)+' · '+(local?'Open desk':'Meet the team')]}),
+ ...team.map(p=>[p.x,20,frontZ(39),14,14,p.name,displayName(p.name)+' · '+(local?'Open desk':'Meet the team')]),[-18,28,-31,39,21,'work','Work desk'],[-91,27,-3,17,18,'coffee','Make coffee'],[79,15,-24,29,19,'bed','Rest'],[53,26,frontZ(57),10,8,'sound','Ambient sound']]
 function pick(x,y){
  for(let [u,h,v,a,b,k,n] of hitList()){let [i,j]=project(u,h,v);if(((x-i)/(a*S))**2+((y-j)/(b*S))**2<1)return [k,n]}
 }
@@ -305,12 +305,13 @@ function action(k){
  if(k==='coffee')go(-72,-3,'coffee')
  if(k==='cat')callCat()
  if(k==='bed'){if(ata.mode==='bed')go(60,26);else go(60,19,'bed')}
- if(k==='agents')board(k)
+ if(k==='agents')window.meetTeam?.()
  if(k==='sound')$('#sound').click()
 }
 for(let [key,label] of Object.entries({work:'Work',coffee:'Coffee',cat:'Panter',bed:'Rest',agents:'Agents'})){
  let b=document.createElement('button');b.innerHTML='<canvas></canvas>'+label;icon(b.firstChild,key);b.id='btn-'+key;b.onclick=()=>action(key);$('nav').append(b)
 }
-$('#help').onclick=()=>{panel('Studio controls','brand','<p>Click the floor to walk, or use WASD or the arrow keys. Pick Coffee, then Work to take your mug back to your desk.</p><p>Drag to rotate. Zoom with the wheel or the + and − buttons. Hold Shift and drag to pan, or drag with one finger when zoomed in.</p><p>Press M for your desk or R for the bookshelf. Click a robot to give it a task. Select Exa or press E to look up sources. Open Connect to use your own agents.</p><p>Click the iPad to mirror an X tab without sound. Press Esc or the home button to reset the camera. Use the weather button to cycle through snow, rain and clear skies. Open the music menu to pause, skip or change the volume.</p><p><button id="shortcuts">My shortcuts</button> <button id="savedScene">Replay a saved scene</button></p><a class="dataLink" href="privacy.html">Privacy &amp; data</a>');$('#shortcuts').onclick=()=>window.showShortcuts();$('#savedScene').onclick=()=>replayWith(chosen)}
+$('#btn-cat').setAttribute('aria-label','Call Panter')
+$('#help').onclick=()=>{panel('Studio controls','brand','<p>Click the floor to walk, or use WASD or the arrow keys. Pick Coffee, then Work to take your mug back to your desk.</p><p>Drag to rotate. Zoom with the wheel or the + and − buttons. Hold Shift and drag to pan, or drag with one finger when zoomed in.</p><p>Press M for your desk or R for the bookshelf. Click a robot to open its desk. Select Exa or press E to visit the bookshelf.</p><p>Click the iPad to mirror an X tab without sound. Press Esc or the home button to reset the camera. Use the weather button to cycle through snow, rain and clear skies. Open the music menu to pause, skip or change the volume.</p><p><button id="savedScene">Meet the Team</button></p><a class="dataLink" href="privacy.html">Privacy &amp; data</a>');$('#savedScene').onclick=()=>window.meetTeam()}
 setInterval(()=>{tick();for(let k of ['work','coffee','bed'])$('#btn-'+k).classList.toggle('on',ata.mode===k);$('#btn-bed').lastChild.nodeValue=ata.mode==='bed'?'Wake up':'Rest'},400)
 

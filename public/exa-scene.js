@@ -41,9 +41,10 @@ function exaScene(offset=0){
   }
  }
  function preview(t,finding,requester){
-  if(job)return
+  if(job&&!job.preview)return
+  if(job?.preview)job=null
   receive({tool:'exa',phase:'start',preview:true,requester},t)
-  result(job,{phase:'end',finding})
+  if(finding?.recorded){job.finding=finding;job.outcome='sample'}else result(job,{phase:'end',finding})
  }
  function sample(t){
   // A slow search can stay open while another desk has a result to deliver.
@@ -63,7 +64,7 @@ function exaScene(offset=0){
   // An early reply is held until the first open page. Longer searches stay on the page loop.
   if(j?.outcome&&age>=7.75&&j.resolved==null)j.resolved=t
   const post=j?.resolved==null?-1:t-j.resolved
-  const share=j?.outcome==='verified'||j?.outcome==='complete'
+  const share=j?.outcome==='sample'||j?.outcome==='verified'||j?.outcome==='complete'
   const target=stops[j?.requester||'Codex']
   // Keep the same reading time at every desk. Far desks need extra travel both ways.
   const extra=share?target.travel:0
@@ -83,7 +84,7 @@ function exaScene(offset=0){
   const open=a(5.58,6.34),reach=a(4.15,4.74)
   const during=(l,h)=>b(l+extra,h+extra)
   const lean=share?during(1.96,2.89)-during(5.93,6.65):0
-  const point=j?.outcome==='verified'?during(2.74,3.45)-during(5.35,5.89):0
+  const point=(j?.outcome==='verified'||j?.outcome==='sample')?during(2.74,3.45)-during(5.35,5.89):0
   // Rise above all three antennas before crossing the dividers, then hover by the chair.
   const lift=extra?b(.1,1)-b(returnAt-.96,returnAt-.06):0
   const dock=extra?during(1.53,2.44)-during(6.32,7.23):0
@@ -110,7 +111,8 @@ function exaScene(offset=0){
   }
   if(j?.preview&&j.finding?.question){
    if(age<1.52)text=j.finding.question
-   else if(age>5.9&&post<0)text='Checking the interview…'
+   else if(age>5.9&&post<0)text=j.finding.check||'Checking the references…'
+   else if(post>=0&&post<2.6)text='Found it!'
    else if(point>0||post>=2.8+extra&&post<5.8+extra)text=j.finding.answer
   }
   if(j&&!j.preview){

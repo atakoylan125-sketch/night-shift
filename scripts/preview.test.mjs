@@ -15,11 +15,11 @@ test('Guest preview loads room assets and keeps credentials off localhost', asyn
     assert.equal((await fetch(base + '/' + file, {method:'HEAD'})).status, 200, file)
   }
   const account = await fetch(base + '/api/account', {headers:{'oai-authenticated-user-id':'ignored'}})
-  assert.deepEqual(await account.json(), {signedIn:false})
+  assert.equal(account.status,404)
   assert.equal((await fetch(base + '/worker/desk.mjs')).status,404)
   assert.equal((await fetch(base + '/desk', {method:'POST'})).status,405)
   const signIn = await fetch(base + '/signin-with-chatgpt?return_to=bad', {redirect:'manual'})
-  assert.equal(signIn.headers.get('location'),'https://night-shift.atakoylan.chatgpt.site/?task=1')
+  assert.equal(signIn.status,404)
 })
 
 test('Local requests use the same guest adapter as exported copies', async t=>{
@@ -29,13 +29,13 @@ test('Local requests use the same guest adapter as exported copies', async t=>{
  const base='http://127.0.0.1:'+app.address().port
  const page=await (await fetch(base)).text()
  const scripts=guestAssets(page).map(n=>n.split('?')[0])
- const adapters=['direct.js','signals.js','exa-client.js','privacy.js',...scripts.filter(n=>n==='chat.js')]
- for(const file of adapters){
+ assert.ok(scripts.includes('demo.js'))
+ for(const file of ['demo.js','privacy.js']){
   const r=await fetch(base+'/'+file+'?v=guest')
   assert.equal(r.status,200)
   assert.doesNotMatch(await r.text(),/fetch\(|X-Night-Key|X-Night-Office/)
  }
- for(const file of ['automations.js','account.js','seat-picker.js']){
+ for(const file of ['direct.js','exa-client.js','signals.js','chat.js','automations.js','account.js','seat-picker.js','web-agents.js','connect.js']){
   assert.equal((await fetch(base+'/'+file)).status,404)
  }
  for(const path of ['/hooks','/api/automations','/mcp','/desk','/desk-api/run','/api/question']){

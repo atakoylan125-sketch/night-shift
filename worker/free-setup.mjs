@@ -32,7 +32,7 @@ if(!/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(id||'')||
 const out=resolve('night-shift-free')
 await mkdir(out)
 for(const sub of ['worker','public','drizzle'])await mkdir(join(out,sub))
-for(const name of ['free-office','service','desk','retention','research','inbox']){
+for(const name of ['free-office','demo-service','service','desk','retention','research','inbox']){
  await copyFile(join(root,'worker',name+'.mjs'),join(out,'worker',name+'.mjs'))
 }
 for(const name of await readdir(join(root,'drizzle'))){
@@ -44,8 +44,6 @@ for(const file of Object.keys(files)){
   await copyFile(join(root,file),join(out,file))
  }
 }
-const {packageOffice}=await import('./package-office.mjs')
-await packageOffice(join(out,'public','Night-Shift.zip'))
 const studio=await readFile(join(root,'worker','studio.html'),'utf8')
 await writeFile(join(out,'public','index.html'),studio)
 const privacy=join(out,'public','privacy.html')

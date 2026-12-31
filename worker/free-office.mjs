@@ -1,6 +1,6 @@
 // Standalone Cloudflare Workers Free entry point. No Sites identity gateway.
 // Browser capabilities isolate offices. Never trust forwarded identity headers.
-import {service} from './service.mjs'
+import {demoService} from './demo-service.mjs'
 import {sweep} from './retention.mjs'
 
 export default {
@@ -11,7 +11,7 @@ export default {
   for(const name of [...safe.headers.keys()]){
    if(name.startsWith('oai-authenticated-'))safe.headers.delete(name)
   }
-  return service(safe,{DB:env.DB},ctx)
+  return demoService(safe,{DB:env.DB},ctx)
  },
  async scheduled(_event,env){
   await sweep(env.DB)

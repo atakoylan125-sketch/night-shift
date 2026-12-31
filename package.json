@@ -1,8 +1,8 @@
 {
   "name": "night-shift",
-  "version": "0.31.0",
+  "version": "0.32.0",
   "private": true,
-  "description": "A voxel office for on-demand tasks and research.",
+  "description": "A cozy voxel office with recorded demos and a personal desktop helper.",
   "type": "module",
   "engines": {
     "node": ">=22.13.0"
@@ -12,6 +12,7 @@
     "dev": "node scripts/preview.mjs",
     "test": "node --test worker/*.test.mjs scripts/*.test.mjs",
     "build": "node scripts/build.mjs",
-    "verify": "node scripts/release.mjs"
+    "verify": "node scripts/release.mjs",
+    "office": "node worker/companion.mjs"
   }
 }

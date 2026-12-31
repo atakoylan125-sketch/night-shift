@@ -1,308 +1,354 @@
-// On-demand tasks. No polling or background launches for unconnected visitors.
+// Loaded by the loopback companion only. Seat, provider and name are separate.
 ;(()=>{
- const here='http://127.0.0.1:48764',web='https://night-shift.atakoylan.chatgpt.site'
- const cloud=window.webAgents
- const tokenName=local?'night-local':'night-companion'
- const get=k=>{try{return localStorage.getItem(k)||''}catch{return ''}}
- const save=(k,v)=>{try{if(v)localStorage.setItem(k,v);else localStorage.removeItem(k)}catch{}}
- const desks=['Codex','Claude Code','Devin']
- const labels=['GPT / Codex','Claude Code','Devin']
- const docs=['https://developers.openai.com/codex/cli/','https://code.claude.com/docs/en/quickstart','https://docs.devin.ai/work-with-devin/devin-cli']
- const commands=['codex login','claude auth login','devin auth login']
- const desk=n=>firstSeat(n)?'Codex':desks.includes(n)?n:'Codex'
- const label=n=>labels[desks.indexOf(desk(n))]
- const button=(parent,title,fn,cls='')=>{const b=add(parent,'button',title);b.type='button';b.className=cls;b.onclick=fn;return b}
- const link=(parent,title,url)=>{const a=add(parent,'a',title);a.href=url;a.target='_blank';a.rel='noopener noreferrer';return a}
- const query=new URLSearchParams(location.search)
- let auth=(local||query.has('desktop'))?get(tokenName):'',info=null,problem='',draft='',research=true,personal=false,connecting=false
- let currentUser=null,loading=null
- const hash=new URLSearchParams(location.hash.slice(1))
- const claim=hash.get('link'),start=hash.get('local')
- if(claim||start)history.replaceState({},'',location.pathname+location.search)
- if(local&&start&&/^[0-9a-f]{64}$/.test(start)){auth=start;save(tokenName,start)}
- if(desks.includes(get('night-agent')))chosen=get('night-agent')
- const viaWeb=n=>n==='Devin'&&!!cloud?.connected(n)
- const ready=n=>viaWeb(n)||info?.agents?.[desk(n)]==='ready'
- const paired=n=>window.webChat?.paired(n)?n:firstSeat(n)&&window.webChat?.paired(n==='Codex'?'ChatGPT':'Codex')?(n==='Codex'?'ChatGPT':'Codex'):null
- window.deskReady=n=>!!(ready(n)||paired(n)||(firstSeat(n)&&chatStatus()==='ready'))
- const connected=()=>desks.filter(n=>ready(n)||paired(n))
- const displayErr=e=>e.name==='TimeoutError'?'The request timed out. Check the provider before retrying.':e.name==='TypeError'?'Cannot reach the local office. Start Night Shift on your computer and allow local network access.':e.message
- async function request(path,body={},signal,timeout=18000){
-  if(!local&&location.origin!==web)throw Error('Use the original web office or your local copy.')
-  if(!auth&&path!=='claim')throw Error('Open the private link in your Night Shift terminal.')
-  const abort=AbortSignal.timeout(timeout)
-  const res=await fetch(here+'/desk-api/'+path,{method:'POST',credentials:'omit',cache:'no-store',redirect:'error',referrerPolicy:'same-origin',
-   headers:{'Content-Type':'application/json','X-Night-Access':auth},body:JSON.stringify(body),signal:signal?AbortSignal.any([signal,abort]):abort})
-  const out=await res.json()
-  if(!res.ok)throw Error(out.error||'The local office declined this request.')
-  return out
+ if(!local)return
+ const docs={'Codex':'https://developers.openai.com/codex/cli/','Claude Code':'https://code.claude.com/docs/en/quickstart','Devin':'https://docs.devin.ai/work-with-devin/devin-cli'}
+ const labels={ready:'Connected',login:'Sign in required',missing:'App not installed',unknown:'Connection unverified',metered:'Metered credentials · account sign-in required',checking:'Checking…',offline:'Office disconnected'}
+ const prefs='night-profiles-v1',drafts={},states={},login=new Set()
+ let hasKey=false,view=0,current=null,checkId=0,onlyDraft=''
+ function clean(raw,max){return typeof raw==='string'?raw.trim().slice(0,max):''}
+ function valid(id,data){
+  const d=defaults[id]
+  return {name:clean(data?.name,20)||d.name,provider:names.includes(data?.provider)?data.provider:id,
+   role:clean(data?.role,80)||d.role,instructions:clean(data?.instructions,2000),
+   color:/^#[0-9a-f]{6}$/i.test(data?.color)?data.color:d.color,research:data?.research===true}
  }
- function header(){
-  const btn=$('#account'),n=connected().length
-  btn.classList.toggle('signed',!!n)
-  btn.querySelector('span').textContent=n?n+' connected':connecting?'Checking…':'Connect'
-  btn.title=n?connected().map(label).join(', '):'Connect your agents'
-  const main=$('#newTask'),name='New task'
-  main.title=name;main.setAttribute('aria-label',name);main.querySelector('span').textContent=name
+ function save(){
+  try{localStorage.setItem(prefs,JSON.stringify(profiles))}catch{say('Settings are available for this tab only.',ata,5)}
  }
- window.refreshDesks=()=>{header();statusUI();window.repaintTask?.()}
- async function check(){
-  if(loading)return loading
-  loading=(async()=>{
-   connecting=true;problem='';header()
-   try{
-    if(auth)info=await request('status')
-    else info=null
-   }catch(e){info=null;problem=displayErr(e)}
-   finally{connecting=false;header()}
-  })()
-  try{await loading}finally{loading=null}
+ try{
+  const data=JSON.parse(localStorage.getItem(prefs))
+  for(const id of names){profiles[id]=valid(id,data?.[id]);paintPerson(id)}
+ }catch{}
+ const button=(el,title,fn,cls='wide')=>{
+  const b=add(el,'button',title);b.type='button';b.className=cls;b.onclick=fn;return b
  }
- function feedback(s){const out=$('#directFeedback');if(out)out.textContent=s}
- function drawConnections(back){
-  if(!local&&cloud&&!info)return window.showConnections({desk:chosen,draft,problem,back,onTask:openTask})
-  panel('Your agents','agents','<div id="directSetup"><div id="setupBody"></div><small role="status" id="directFeedback"></small><div id="setupBottom"></div></div>')
-  const box=$('#setupBody'),bottom=$('#setupBottom')
-  if(!info){
-   if(local){
-    add(box,'p',problem||'Open the private address shown in the Night Shift terminal on this computer.')
-    button(box,'Check again',()=>connections(back),'primary wide')
-   }else{
-    add(box,'p','This browser could not load connections. Refresh the office to try again.')
-    button(box,'Search with Exa',()=>openTask(chosen,true),'wide')
-   }
-  }else{
-   const hint=add(box,'small',local?'Connected to this computer. Sign in through each official app.':'Linked to this computer. Leave Night Shift running to send tasks.')
-   hint.className='directHint'
-   desks.forEach((agent,i)=>{
-    const state=info.agents[agent],row=add(box,'div','');row.className='providerLine'
-    const left=add(row,'div','');add(left,'strong',labels[i])
-    const caption={ready:i===0?'Using Codex CLI':'Signed in',missing:'App not installed',login:'Sign in required',unknown:'Could not verify account',metered:'API billing detected. Use a plan login.'}
-    add(left,'small',caption[state]||'Unavailable')
-    if(ready(agent))button(row,'Use',()=>openTask(agent),'ready')
-    else if(state==='missing')link(row,'Install',docs[i])
-    else if(local&&state==='login')button(row,'Sign in',async e=>{
-     const b=e.currentTarget;b.disabled=true
-     feedback('Finish '+labels[i]+' sign-in in your browser or the Night Shift terminal.')
-     try{await request('login',{agent},null,250000);await connections(back)}
-     catch(err){b.disabled=false;feedback(displayErr(err)+' You can also run '+commands[i]+' in Terminal.')}
-    })
-    else if(local)link(row,'Help',docs[i])
-    else add(row,'small','Use local office')
-   })
-   const ex=add(box,'div','');ex.className='providerLine';const el=add(ex,'div','');add(el,'strong','Exa');add(el,'small','Free search · daily limit');button(ex,'Search',()=>openTask(chosen,true))
-   if(local&&!info.personalExa){
-    const details=add(box,'details','')
-    add(details,'summary','Use a personal Exa key')
-    add(details,'small','Optional. The key stays in memory until the helper closes. You choose whether to use it on each search. Your plan may charge credits.')
-    const field=add(details,'input','')
-    field.type='password';field.autocomplete='off';field.placeholder='Exa API key';field.setAttribute('aria-label','Exa API key');field.className='wide'
-    button(details,'Save for this session',async()=>{
-     const value=field.value.trim();field.value=''
-     try{await request('exa-key',{value});await connections(back)}catch(e){feedback(displayErr(e))}
-    },'wide')
-   }else if(local&&info.personalExa)button(box,'Forget personal Exa key',async()=>{
-    try{await request('exa-key',{value:''});await connections(back)}catch(e){feedback(displayErr(e))}
-   },'wide')
-   button(box,'Refresh accounts',()=>connections(back),'wide')
-   if(local)button(box,info.linked?'Link another browser':'Link web office',async()=>{
-    if(!confirm('Allow the Night Shift website in this browser to send tasks to this computer for 30 days? Any previous web link will stop working. Tasks use your provider plans. You can disconnect anytime.'))return
-    try{const out=await request('link');location.assign(web+'/#link='+out.code)}
-    catch(e){feedback(displayErr(e))}
-   },'wide')
-   if(info.linked)button(box,'Unlink web office',async()=>{
-    try{await request('unlink');if(!local){auth='';save(tokenName,'')}await connections(back)}
-    catch(e){feedback(displayErr(e))}
-   },'wide')
-   add(box,'small','Your own provider limits apply. Check extra usage settings before starting a task.')
+ const link=(el,title,url,cls='')=>{
+  const a=add(el,'a',title);a.href=url;a.className=cls;a.target='_blank';a.rel='noopener noreferrer';return a
+ }
+ const box=(title,id='',job=null)=>{
+  view++;current=null
+  panel(title,'agents','<div class="office" id="desktop"></div>')
+  dlg.scrollTop=0
+  const root=$('#desktop')
+  if(id){
+   const edit=button(root,'✎',()=>settings(id,()=>job?result(job):task(id)),'edit')
+   edit.setAttribute('aria-label','Edit '+displayName(id))
+   add(root,'div',providerTitle(job?.provider||profiles[id].provider),'eyebrow')
   }
-  if(back)button(bottom,'Back to task',()=>openTask(chosen,back==='search'),'wide')
-  link(bottom,'Privacy & data','./privacy.html')
+  return root
  }
- async function connections(back=false){
-  if(!local&&cloud&&!info){problem='';return drawConnections(back)}
-  panel('Your agents','agents','<p id="agentWait" role="status">Checking your computer…</p>')
-  const n=$('#agentWait')
-  await check()
-  if(n.isConnected&&dlg.open)drawConnections(back)
- }
- function openTask(name,only=false){
-  chosen=desk(name)
-  showSeat(chosen)
-  panel(only?'Search with Exa':'New task','agents',
-   '<div id="directTask"><div id="deskPick"></div><label id="taskTitle" for="brief"></label><textarea id="brief" maxlength="5000" rows="4"></textarea>'+
-   '<label id="researchLine" class="checkLine"><input type="checkbox" id="research"><img src="./exa-mark.webp" width="18" height="18" alt="">Search with Exa first</label>'+
-   '<label id="personalLine" class="checkLine" hidden><input type="checkbox" id="personal">Use my Exa key for this search · may cost credits</label>'+
-   '<small id="directHint"></small><button id="submit" class="wide primary"></button><small id="directFeedback" role="status"></small><div class="directFoot" id="directFoot"></div></div>')
-  const area=$('#brief'),pick=$('#deskPick'),submit=$('#submit'),hint=$('#directHint'),footer=$('#directFoot')
-  area.value=draft;area.oninput=()=>{draft=area.value;feedback('')}
-  area.placeholder=only?'What would you like to find?':'Ask for a treatment, a comparison, or a research brief…'
-  $('#taskTitle').textContent=only?'Search the web':'What should your agent do?'
-  $('#researchLine').hidden=only
-  $('#research').checked=research
-  $('#research').onchange=e=>{research=e.target.checked;paint()}
-  $('#personal').onchange=e=>{personal=e.target.checked}
-  personal=false
-  const tabs=desks.map((a,i)=>button(pick,labels[i],()=>{chosen=a;showSeat(a);save('night-agent',a);feedback('');paint()}))
-  pick.hidden=only
-  function paint(){
-   tabs.forEach((b,i)=>{b.setAttribute('aria-pressed',String(desks[i]===chosen));b.classList.toggle('sel',desks[i]===chosen)})
-   const running=!!activeJob(chosen)
-   const browser=viaWeb(chosen)
-   $('#personalLine').hidden=!((cloud?.personal()||local&&info?.personalExa)&&(research||only))
-   submit.disabled=!only&&connecting
-   submit.textContent=running?'View active task':only?'Search with Exa':connecting?'Checking…':ready(chosen)?'Start task':paired(chosen)?'Use paired chat':'Connect '+label(chosen)
-   hint.textContent=running?'This desk has a task in progress.':only?'Search for sources without running a model.':browser?
-    'Starts a real Devin cloud session on your organization’s plan.'+
-     (research?' Your question goes to Exa first.':''):ready(chosen)?'This uses your connected app and its plan.':paired(chosen)?'Your paired chat can pick up a research question.':chosen==='Devin'?'Pair your chat or connect your Devin account.':'Pair your own chat for research. It may ask you to confirm each question.'
-  }
-  window.repaintTask=()=>{if(area.isConnected&&$('#brief')===area)paint()}
-  button(footer,only?'Use an agent':'Exa only',()=>openTask(chosen,!only))
-  if(jobs.length||window.studioFindings?.length)button(footer,'Results',()=>openResult())
-
-  button(footer,'Connections',()=>connections(only?'search':'task'))
-  submit.onclick=()=>{
-   if(activeJob(chosen))return openResult(chosen)
-   if(!only&&!ready(chosen)&&paired(chosen))return window.webChat.show(paired(chosen),area.value)
-   if(!only&&!ready(chosen)&&!local&&!info&&chosen!=='Devin'&&window.webChat)return window.webChat.show(firstSeat(chosen)?'ChatGPT':chosen,area.value)
-   if(!only&&!ready(chosen))return connections('task')
-   const question=area.value.trim()
-   if(!question){feedback('Write a question first.');area.focus();return}
-   if((research||only)&&question.length>1000){feedback('Exa accepts up to 1,000 characters here. Shorten the search or turn Exa off.');return}
-   const browser=viaWeb(chosen)
-   if(!only&&browser&&chosen==='Devin'&&!confirm('Start a Devin cloud session? It may access connected resources and use your organization’s credits. '+(research?'Search excerpts will go to Devin. ':'')+'Closing this tab does not stop Devin.'))return
-   if(!only&&!browser&&!get('night-usage-'+chosen)){
-    if(!confirm('Use '+label(chosen)+' on this computer? Tasks count toward your provider limits. Extra usage may cost money if you enabled it. No tasks will run without a click.'))return
-    save('night-usage-'+chosen,'ok')
-   }
-   submit.disabled=true
-   run(chosen,question,only,only||research,personal&&!!(cloud?.personal()||local&&info?.personalExa))
-  }
-  area.onkeydown=e=>{if((e.ctrlKey||e.metaKey)&&e.key==='Enter'&&!e.isComposing){e.preventDefault();submit.click()}}
-  paint()
-  if(loading)loading.finally(()=>{if(area.isConnected)paint()})
-  if(innerWidth>650)area.focus()
- }
- function showJob(j){
-  if(j.error)feedback(j.error)
-  const area=$('#answer')
-  area.textContent=j.answer||j.error&&'No answer received.'||j.phase
-  const links=$('#sourceList');links.replaceChildren()
-  if(j.session)link(links,'Open session in Devin ↗',j.session).className='source'
-  if(j.only&&j.links?.length){
-   area.textContent=j.links.length+' sources'
-   links.classList.add('searchResults')
-  }
-  for(const s of j.links||[]){
-   try{const u=new URL(s.url);if(!['https:','http:'].includes(u.protocol)||u.username||u.password)continue
-    const a=link(links,s.title||s.name||u.hostname,s.url);a.className='source'
-    if(j.only){
-     add(a,'small',u.hostname.replace(/^www\./,''))
-     if(s.snippet)add(links,'p',s.snippet.slice(0,320)+(s.snippet.length>320?'…':''))
+ async function raw(path,body,phase,auth='session',signal){
+  try{
+   const r=await fetch('/desk-api/'+path,{method:'POST',credentials:'same-origin',redirect:'error',cache:'no-store',
+    signal:signal||AbortSignal.timeout(path==='login'?250000:16000),
+    headers:{'Content-Type':'application/json','X-Night-Access':auth,Accept:phase?'application/x-ndjson':'application/json'},body:JSON.stringify(body)})
+   let data
+   if(r.headers.get('content-type')?.includes('application/x-ndjson')){
+    const reader=r.body.pipeThrough(new TextDecoderStream()).getReader()
+    let buf=''
+    for(;;){
+     const part=await reader.read()
+     if(part.done)break
+     buf+=part.value
+     const lines=buf.split('\n');buf=lines.pop()
+     for(const line of lines){
+      if(!line)continue
+      const event=JSON.parse(line)
+      if(event.phase){if(event.id===body.id)phase(event.phase)}
+      else data=event
+     }
     }
+   }else data=await r.json()
+   if(!data)throw Error()
+   if(!r.ok||data.error)throw Object.assign(Error(data.error||'This request was rejected.'),{known:true})
+   return data
+  }catch(e){
+   if(e.known)throw e
+   throw Error('Office connection lost. Keep Terminal open and use its private link. Check the provider before trying again.')
+  }
+ }
+ const access=new URLSearchParams(location.hash.slice(1)).get('local')
+ if(location.hash)history.replaceState(null,'',location.pathname)
+ const unlocked=access?raw('unlock',{},null,access).then(()=>true,()=>false):Promise.resolve(true)
+ async function request(...args){await unlocked;return raw(...args)}
+ function helper(el,msg){const line=add(el,'small',msg);line.setAttribute('role','status');return line}
+ function tools(el){
+  const d=add(el,'details','')
+  add(d,'summary','Personal Exa key · optional')
+  const info=helper(d,'Free search has usage limits. Your optional key stays in helper memory until you remove it or quit. Each paid search requires your choice.')
+  const keyField=add(d,'input','')
+  keyField.type='password';keyField.autocomplete='off';keyField.placeholder='Exa API key';keyField.setAttribute('aria-label','Personal Exa key')
+  const act=button(d,'',async()=>{
+   act.disabled=true
+   try{const r=await request('exa-key',{value:hasKey?'':keyField.value.trim()});hasKey=r.personalExa;info.textContent=hasKey?'Key saved until you quit.':'Key removed.'}
+   catch(e){info.textContent=e.message}
+   finally{keyField.value='';act.disabled=false;draw()}
+  })
+  function draw(){keyField.hidden=hasKey;act.textContent=hasKey?'Remove Key':'Save for This Session'}
+  draw()
+  request('preferences',{}).then(r=>{hasKey=r.personalExa;draw()}).catch(e=>{info.textContent=e.message})
+ }
+ function preferences(){
+  const el=box('Office Settings')
+  for(const id of names){
+   const row=button(el,displayName(id),()=>settings(id,preferences),'flowLink wide')
+   add(row,'small',providerTitle(profiles[id].provider))
+  }
+  tools(el)
+  link(el,'Privacy & data','./privacy.html')
+  button(el,'New Task',()=>task(chosen,true),'primary wide')
+ }
+ function settings(id,back){
+  const p=profiles[id],el=box('Agent Settings'),row=add(el,'div','','inline')
+  function field(parent,title,value,tag,limit){
+   const label=add(parent,'label',title),field=add(label,tag,'')
+   if(limit)field.maxLength=limit
+   field.value=value
+   return field
+  }
+  const name=field(row,'Name',p.name,'input',20)
+  const color=field(row,'Color',p.color,'input');color.type='color';color.value=p.color
+  const role=field(el,'Role',p.role,'input',80)
+  const instructions=field(el,'Instructions',p.instructions,'textarea',2000)
+  instructions.rows=3
+  const provider=field(el,'Provider','','select')
+  for(const key of names)add(provider,'option',providerTitle(key)).value=key
+  provider.value=p.provider
+  provider.disabled=!!activeJob(id)
+  const state=helper(el,'')
+  let seq=0,reset=false
+  async function refresh(){
+   const n=++seq,agent=provider.value
+   state.textContent='Connection · Checking…'
+   try{const r=await request('status',{agent,seat:id})
+    if(n===seq){states[agent]=r.state;state.textContent='Connection · '+labels[r.state]}}
+   catch(e){if(n===seq)state.textContent=e.message}
+  }
+  provider.onchange=refresh;refresh()
+  helper(el,'Role and instructions go only to the provider you choose. Never put credentials here.')
+  button(el,'Save Changes',()=>{
+   if(!name.value.trim()){name.focus();return}
+   profiles[id]=valid(id,{...p,research:reset?false:p.research,name:name.value,color:color.value,role:role.value,instructions:instructions.value,provider:activeJob(id)?p.provider:provider.value})
+   paintPerson(id);save();statusUI()
+   if(notice?.agent===id)notice.by=displayName(id)
+   if(p.provider!==profiles[id].provider)task(id)
+   else back()
+  },'wide primary')
+  const actions=add(el,'div','','actions')
+  button(actions,'Reset to Defaults',()=>{
+   reset=true;const d=defaults[id];name.value=d.name;color.value=d.color;instructions.value='';role.value=d.role
+   if(!provider.disabled)provider.value=d.provider
+   refresh()
+  },'')
+  button(actions,'Back',back,'')
+ }
+ function task(id,general=false,only=false){
+  chosen=id
+  const p=profiles[id],agent=p.provider,el=box(only?'Exa Only':p.name,only?'':id)
+  const ticket=view
+  if(general){
+   const tabs=add(el,'div','','deskTabs')
+   for(const key of names){
+    const b=button(tabs,displayName(key),()=>task(key,true),'')
+    b.setAttribute('aria-pressed',String(id===key));add(b,'small',providerTitle(profiles[key].provider))
+   }
+  }
+  const status=helper(el,''),label=add(el,'label',only?'What should Exa find?':'What should '+p.name+' do?')
+  const area=add(label,'textarea','')
+  area.rows=4;area.maxLength=only?1000:5000
+  area.placeholder=only?'Search for sources…':'Write a three-shot opening for a short film set in Kadıköy.'
+  area.value=only?onlyDraft:drafts[id]||''
+  area.oninput=()=>{if(only)onlyDraft=area.value;else drafts[id]=area.value;draw()}
+  function check(label,checked){
+   const l=add(el,'label','')
+   const c=add(l,'input','');c.type='checkbox';c.checked=checked;l.append(label)
+   return c
+  }
+  const research=check('Search with Exa first',p.research);research.parentNode.hidden=only
+  research.onchange=()=>{p.research=research.checked;save();personal.checked=false;draw()}
+  const personal=check('Use my Exa key for this search · may cost credits',false)
+  const note=helper(el,''),main=add(el,'div',''),err=helper(el,'')
+  err.className='error'
+  const actions=add(el,'div','','actions')
+  button(actions,only?'Back to Task':'Exa Only',()=>task(id,false,!only),'')
+  button(actions,only?'Office Settings':'Agent Settings',()=>only?preferences():settings(id,()=>task(id,general)),'')
+  const last=jobs.find(j=>j.agent===id)
+  if(last&&!last.active)button(el,'View Result',()=>result(last),'wide subtle')
+  let state='checking'
+  function draw(){
+   const search=only||p.research
+   personal.parentNode.hidden=!(hasKey&&search)
+   status.textContent=only?'Independent search · No agent required':labels[state]
+   note.textContent=(search?'Exa will receive your question. ':'')+(only?'':agent+' will receive the task'+(search?' and sources':'')+'. Your plan limits and fees apply.')
+   main.replaceChildren()
+   const active=activeJob(id)
+   if(active){button(main,'View Progress',()=>result(active),'primary wide');return}
+   if((only&&state!=='offline')||state==='ready'){
+    const send=button(main,only?'Search with Exa':'Start Task',()=>{
+     const q=area.value.trim()
+     if(q&&(!search||q.length<=1000))start(id,q,only,search,search&&hasKey&&personal.checked)
+    },'wide primary')
+    const long=search&&area.value.trim().length>1000
+    send.disabled=long||!area.value.trim()
+    err.textContent=long?'Exa accepts up to 1,000 characters. Shorten the question or turn search off.':''
+    return
+   }
+   if(state==='checking'||login.has(agent)){
+    button(main,login.has(agent)?'Complete sign-in in the official app…':'Checking…',()=>{},'wide primary').disabled=true
+    return
+   }
+   if(state==='missing')link(main,'Install '+agent,docs[agent],'cta primary')
+   if(state==='login'||state==='metered')button(main,'Connect '+agent,async()=>{
+    login.add(agent);draw()
+    let message=''
+    try{await request('login',{agent,seat:id})}catch(e){message=e.message}
+    finally{login.delete(agent);current?.refresh();if(ticket===view&&message)err.textContent=message}
+   },'wide primary')
+   button(main,'Check Again',refresh)
+  }
+  async function refresh(){
+   const token=++checkId
+   if(!only){state='checking';draw()}
+   try{
+    const r=await request(only?'preferences':'status',only?{}:{agent,seat:id})
+    if(token!==checkId||ticket!==view||!dlg.open)return
+    hasKey=r.personalExa
+    if(!only)states[agent]=state=r.state
+    if(state!=='login')err.textContent=''
+   }catch(e){if(ticket!==view||token!==checkId)return;state='offline';err.textContent=e.message}
+   draw()
+   if((only||state==='ready')&&document.activeElement===$('#close'))area.focus()
+  }
+  current={refresh,agent,only}
+  draw();refresh()
+ }
+ window.addEventListener('focus',()=>{if(current&&dlg.open&&!current.only&&!login.has(current.agent))current.refresh()})
+ let visible=null
+ function result(j){
+  if(!j)return
+  const who=j.only?'Exa':displayName(j.agent)
+  const el=box(who+' · '+(j.active?'Progress':j.error?j.phase:'Result'),j.only?'':j.agent,j)
+  visible={job:j,view}
+  if(!j.only){
+   const connection=helper(el,labels[states[j.provider]]||'Checking connection…')
+   if(!j.active&&!j.error)request('status',{agent:j.provider,seat:j.agent}).then(r=>{connection.textContent=labels[r.state]}).catch(()=>{connection.textContent=labels.offline})
+  }
+  if(jobs.length>1){
+   const tabs=add(el,'div','','deskTabs')
+   for(const item of jobs){
+    const tab=button(tabs,displayName(item.agent),()=>result(item),'')
+    tab.setAttribute('aria-pressed',String(j===item));add(tab,'small',item.phase)
+   }
+  }
+  add(el,'p',j.question)
+  const line=helper(el,j.phase);line.className='taskState'
+  if(j.answer){
+   add(el,'p',j.answer,'answer')
+   button(el,'Copy Answer',async e=>{
+    const copy=e.currentTarget
+    try{await navigator.clipboard.writeText(j.answer);copy.textContent='Copied'}
+    catch{line.textContent='Select the answer to copy it.'}
+   })
+  }
+  for(const entry of j.links){
+   try{
+    const url=new URL(entry.url)
+    if(['https:','http:'].includes(url.protocol)&&!url.username&&!url.password)
+     link(el,entry.title||url.hostname,url.href,'source')
    }catch{}
   }
-  const tools=$('#resultActions');tools.replaceChildren()
-  if(j.status==='running'&&!j.control){
-   button(tools,'Watch desk',()=>focusDesk(j.agent),'primary')
-  }else if(j.active){
-   button(tools,'Watch desk',()=>focusDesk(j.agent),'primary')
-   button(tools,j.session?'Stop watching':'Stop',()=>j.control.abort())
+  if(j.error)helper(el,j.error).className='error'
+  if(j.active){
+   button(el,'Watch Desk',()=>focusDesk(j.agent),'primary wide')
+   const b=button(el,'Stop',()=>stop(j))
+   b.disabled=!!j.stopping
   }else{
-   if(j.answer&&!j.session)button(tools,'Copy answer',async()=>{try{await navigator.clipboard.writeText(j.answer);feedback('Copied.')}catch{feedback('Select the answer and copy it manually.')}})
-   button(tools,j.error?'Edit task':'New task',()=>{if(j.error)draft=j.prompt;openTask(j.agent,j.error&&j.only)},'primary')
-   if(j.error)button(tools,'Connect',()=>connections('task'))
+   if(j.searchError&&j.provider===profiles[j.agent].provider){
+    button(el,'Retry Search',()=>start(j.agent,j.question,j.only,true,j.personal),'primary wide')
+    if(j.personal)helper(el,'Retry asks for confirmation before using your key again.')
+    if(!j.only)button(el,'Continue Without Exa',()=>start(j.agent,j.question,false,false,false))
+   }
+   if(j.error)button(el,'Edit Task',()=>task(j.agent,false,j.only))
+   button(el,'New Task',()=>{
+    if(j.only)onlyDraft=''
+    else drafts[j.agent]=''
+    task(j.agent,false,j.only)
+   },j.error?'wide subtle':'wide primary')
   }
- }
- function openResult(name,id){
-  const all=[...jobs,...(window.studioFindings||[]).map(s=>({...s,label:s.agent,answer:s.result,phase:s.status}))]
-  const j=all.find(j=>j.id===id)||all.find(j=>j.agent===name)||all.find(j=>j.active)||all[0]
-  if(!j)return openTask(chosen)
-  panel(j.label+' · '+j.phase,'agents','<div id="directResult"><div id="resultPick"></div><p id="asked"></p><div id="answer"></div><div id="sourceList"></div><small id="directFeedback" role="status"></small><div class="row" id="resultActions"></div></div>')
-  $('#directResult').dataset.id=j.id
-  $('#asked').textContent=j.prompt
-  if(all.length>1)for(const item of all)button($('#resultPick'),item.label+' · '+item.prompt.slice(0,20),()=>openResult(null,item.id),item===j?'sel':'')
-  showJob(j)
  }
  function update(j,phase){
-  j.phase=phase
-  statusUI()
-  if(dlg.open&&$('#directResult')?.dataset.id===j.id)openResult(null,j.id)
+  j.phase=phase;statusUI()
+  if(dlg.open&&visible?.job===j&&visible.view===view)result(j)
  }
- const fire=(j,phase,extra={})=>document.dispatchEvent(new CustomEvent('gece:tool',{detail:{tool:'exa',phase,query:j.prompt,run:j.id,requester:j.agent,...extra}}))
- async function run(agent,question,only,useExa,usePersonal){
-  const webTask=viaWeb(agent),key=usePersonal&&cloud?.exa()
-  if(activeJob(agent))return
-  const j={agent,id:crypto.randomUUID(),control:new AbortController(),label:only?'Exa':label(agent),active:true,prompt:question,only,links:[]}
-  const sig=j.control.signal
-  jobs=[j,...jobs.filter(x=>x.active||x.agent!==agent)].slice(0,6)
-  draft='';notice=null;focusDesk(agent)
-  let stage='start',sources=''
+ function finish(j,phase,error){
+  j.error=error;j.active=false
+  if(error&&!j.only)states[j.provider]=/lost|disconnected/i.test(error)?'offline':'unknown'
+  if(error)exaRack.signal({tool:'exa',phase:'cancel',run:j.id})
+  else if(j.only){if(onlyDraft.trim()===j.question)onlyDraft=''}
+  else if(drafts[j.agent]?.trim()===j.question)drafts[j.agent]=''
+  notice={agent:j.agent,by:j.only?'Exa':displayName(j.agent),text:error||'Ready. Open my desk to read the result.',at:Date.now()}
+  jobs=[j,...jobs.filter(other=>other!==j)]
+  update(j,phase)
+  if(current&&chosen===j.agent&&dlg.open)current.refresh()
+ }
+ async function stop(j){
+  if(j.stopping||!j.active)return
+  j.stopping=true;update(j,'Stopping…')
+  let ok=false
+  try{ok=(await request('stop',{id:j.id,seat:j.agent,agent:j.provider})).confirmed}catch{}
+  j.ctrl.abort()
+  finish(j,ok?'Stopped':'Stop unconfirmed',ok?'Stopped on this computer. Any remote work may still count toward usage.':'Could not confirm the stop. Check your provider before retrying.')
+ }
+ async function start(id,question,only,search,personal){
+  if(activeJob(id))return result(activeJob(id))
+  const {provider,role,instructions}=profiles[id]
+  if(personal&&!confirm('Use your own Exa key for this search? Your Exa account may be charged.'))return
+  const j={id:crypto.randomUUID(),agent:id,provider,question,only,personal,active:true,links:[],ctrl:new AbortController()}
+  const base={id:j.id,agent:provider,seat:id,question}
+  jobs=[j,...jobs.filter(other=>other.agent!==id)]
+  notice=null;focusDesk(id);update(j,'Starting…')
+  let sources='',searching=search
+  const fire=(phase,detail={})=>exaRack.signal({tool:'exa',requester:id,run:j.id,phase,query:question,...detail})
+  function phase(event){
+   if(j.stopping||!j.active)return
+   if(event==='search'){update(j,'Searching with Exa…');fire('start')}
+   else if(event==='work')update(j,'Working…')
+  }
   try{
-   if(useExa){
-    stage='search';update(j,'Searching');fire(j,'start')
-    const result=info&&!webTask&&!key?await request('search',{agent,question,id:j.id,personal:!!usePersonal},sig,42000):
-     await nightSearch.search(question,{key:key||undefined,signal:AbortSignal.any([sig,AbortSignal.timeout(35000)])})
-    sig.throwIfAborted()
-    j.links=result.links||[];sources=result.text||''
-    const first=j.links.find(x=>x.url.startsWith('https:'))
-    fire(j,'end',{empty:!j.links.length&&!sources,finding:first?{...first,verified:true,answer:first.snippet||first.title}:undefined})
-    stage='found'
-    if(!sources)throw Error('Exa returned no results. Try a more specific question.')
+   if(search){
+    const r=await request('search',{...base,personal},phase,'session',AbortSignal.any([j.ctrl.signal,AbortSignal.timeout(44000)]))
+    if(j.stopping)return
+    j.links=r.links||[];sources=(r.text||'').slice(0,14000)
+    const first=j.links.find(l=>l.url?.startsWith('https://'))
+    fire('end',{finding:first?{...first,verified:true,answer:first.snippet||first.title}:undefined})
+    if(only)j.answer=sources||j.links.map(l=>l.title).join('\n')
+    searching=false
    }
-   if(only)j.answer=sources
-   else{
-    stage='agent';update(j,'Working')
-    const out=webTask?await cloud.run(agent,question,sources,{signal:sig,approved:agent==='Devin',progress:({url,phase})=>{
-     j.session=url;update(j,phase)
-    }}):await request('run',{agent,question,id:j.id,sources},sig,265000)
-    sig.throwIfAborted();j.answer=out.answer
+   if(!only){
+    update(j,'Starting…')
+    const r=await request('run',{...base,sources,role,instructions},phase,'session',AbortSignal.any([j.ctrl.signal,AbortSignal.timeout(270000)]))
+    if(j.stopping)return
+    j.answer=r.answer
    }
    if(!j.answer)throw Error('No answer returned.')
-   j.active=false
-   jobs=[j,...jobs.filter(x=>x!==j)]
-   notice=only?null:{agent,text:j.answer.slice(0,135),by:j.label,at:Date.now()}
-   update(j,'View result')
+   finish(j,'Complete')
   }catch(e){
-   if(stage==='search')fire(j,sig.aborted?'cancel':'error')
-   j.error=sig.aborted?(j.session?'Stopped watching. Stop the session in Devin to avoid further usage.':'Stopped waiting. Previous requests may count toward your limits.'):e.name==='TypeError'&&!local?(stage==='search'?'Could not reach Exa. Check your network or try without web search.':'Could not reach the provider. Check your account before retrying.'):displayErr(e)
-   j.active=false;j.answer=sources
-   jobs=[j,...jobs.filter(x=>x!==j)]
-   if(stage==='search'&&!sig.aborted)fire(j,'cancel')
-   notice={agent,text:j.error,by:j.label,at:Date.now()}
-   update(j,sig.aborted?'Stopped':stage==='search'?'Search failed':'Task failed')
+   if(j.stopping)return
+   j.searchError=searching
+   finish(j,searching?'Search failed':'Task failed',e.message)
   }
  }
- window.refreshReports=()=>{const id=$('#directResult')?.dataset.id;if(dlg.open&&id&&window.studioFindings?.some(s=>s.id===id))openResult(null,id)}
- window.openTask=openTask;window.openResult=openResult
- $('#newTask').onclick=()=>openTask(chosen)
- $('#account').onclick=()=>connections()
- window.officeAccount={
-  available:()=>!!currentUser?.signedIn,signed:()=>!!currentUser?.signedIn,headers:()=>({}),hasPair:()=>false,checked:()=>false,
-  async ready(){
-   if(local)return {signedIn:false}
-   const r=await fetch('./api/account',{headers:window.webChat?.headers(),cache:'no-store',signal:AbortSignal.timeout(6500)})
-   if(!r.ok)throw Error('Account unavailable.')
-   currentUser=await r.json();return currentUser
-  }
+ window.visitDesk=id=>{
+  const j=jobs.find(job=>job.agent===id)
+  focusDesk(id)
+  if(j)result(j)
+  else task(id)
  }
- window.addEventListener('storage',e=>{if(e.key==='night-erased'||e.key===tokenName)location.reload()})
- async function init(){
-  header()
-  if(!local&&cloud)await cloud.init()
-  if(claim&&!local&&/^[a-f0-9]{64}$/.test(claim)){
-   try{const data=await request('claim',{code:claim});auth=data.access;save(tokenName,auth)}
-   catch(e){problem=displayErr(e);drawConnections(false);return}
-  }
-  if(auth)await check()
-  if(connected().length&&!ready(chosen)&&!paired(chosen))chosen=connected()[0]
-  if(dlg.open)return
-  if(query.has('connect')||query.has('setup')||local&&start&&!connected().length||claim&&!connected().length)return drawConnections(false)
-  if(query.has('exa'))openTask(chosen,true)
-  else if(query.has('task')||claim||local&&start)openTask(chosen)
-  if(!local&&!auth&&location.origin===web&&query.has('live')){
-   try{if((await window.officeAccount.ready()).signedIn)window.resumeReports?.()}catch{}
-  }
- }
- init()
+ window.openResult=()=>result(jobs.find(j=>j.active)||jobs[0])
+ window.visitExa=()=>task(chosen,false,true)
+ window.meetTeam=()=>task(chosen,true)
+ $('#btn-agents').lastChild.nodeValue='Tasks'
+ $('#newTask').onclick=window.meetTeam
+ $('#account').onclick=preferences
+ window.addEventListener('storage',e=>{if(e.key==='night-erased')location.reload()})
 })()

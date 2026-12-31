@@ -28,7 +28,7 @@ test('No unauthenticated, cross-site, non-JSON or rebinding requests reach the d
  const {send,calls}=await office(t)
  assert.equal((await send('run',task(),here,'')).status,401)
  assert.equal((await send('run',task(),'https://foreign.invalid')).status,403)
- assert.equal((await send('run',task(),web)).status,401)
+ assert.equal((await send('run',task(),web)).status,403)
  assert.equal((await send('run',task(),here,undefined,{host:'localhost:9999'})).status,403)
  assert.equal((await send('run',task(),here,undefined,{'content-type':'text/plain'})).status,403)
  assert.equal((await send('run',task('constructor'))).status,400)
@@ -36,24 +36,13 @@ test('No unauthenticated, cross-site, non-JSON or rebinding requests reach the d
  assert.equal((await send('run',{...task(),question:'x'.repeat(5001)})).status,400)
  assert.equal(calls.length,0)
 })
-test('A single-use local grant reaches only the official website, expires and can be revoked',async t=>{
- let now=Date.now()
- const {send,folder}=await office(t,{now:()=>now})
- const {code}=await send('link')
- const {access}=await send('claim',{code},web,'')
- assert.equal(access.length,64)
- assert.ok(!(await readFile(join(folder,'web-access.json'),'utf8')).includes(access))
- assert.equal((await send('claim',{code},web,'')).status,403)
- assert.equal((await send('login',{agent:'Codex'},web,access)).status,403)
- assert.equal((await send('run',task(),web,access)).answer,'Sample reply')
- assert.equal((await send('unlink',{},web,access)).status,200)
- assert.equal((await send('run',task(),web,access)).status,401)
- const invite=await send('link')
- now+=91000
- assert.equal((await send('claim',{code:invite.code},web,'')).status,403)
- const ok=await send('claim',{code:(await send('link')).code},web,'')
- now+=31*86400000
- assert.equal((await send('status',{},web,ok.access)).status,401)
+test('Hosted pages cannot pair, log in, or submit a desktop task',async t=>{
+ const {send,calls}=await office(t)
+ for(const path of ['claim','login','status','run','search','stop','link']){
+  assert.equal((await send(path,task(),web)).status,403)
+ }
+ assert.equal((await send('link',{})).status,404)
+ assert.equal(calls.length,0)
 })
 test('Concurrent desktops, duplicate prevention, independent failures, no paid recovery',async t=>{
  const resolvers={}
@@ -82,8 +71,7 @@ test('Search hands the real returned excerpts to a single agent. Personal keys s
  assert.ok(calls[1].text.includes(r.text))
  assert.ok(calls[1].text.includes(d.question))
  assert.ok(!calls[1].text.includes('abc'.repeat(8)))
- const {access}=await send('claim',{code:(await send('link')).code},web,'')
- assert.equal((await send('search',{...task(),personal:true},web,access)).status,400)
+ assert.equal((await send('search',{...task(),personal:true},web)).status,403)
 })
 test('The actual subprocess wrapper passes user text only on stdin, each provider runs in an empty workspace',async()=>{
  for(const agent of agents){
@@ -135,62 +123,72 @@ test('No model launches for an account that is unavailable',async t=>{
  assert.deepEqual(seen,['check'])
 })
 
-test('Shipped UI links once, runs Exa then sends the retrieved text, and updates only the selected desk',async()=>{
- const {runInNewContext}=await import('node:vm')
- const src=await readFile(new URL('../public/direct.js',import.meta.url),'utf8')
- const next=()=>new Promise(r=>setImmediate(r))
- const elements=new Map(),saved=new Map(),events=[],requests=[],jobs=[]
- function node(id){
-  const n={children:[],dataset:{},classList:{toggle(){},add(){}},isConnected:true,
-   setAttribute(k,v){this[k]=v},querySelector(){return this.span??=node()},focus(){},append(x){this.children.push(x)},
-   replaceChildren(){this.children=[]},click(){return this.onclick?.({currentTarget:this})},textContent:'',value:''}
-  if(id)elements.set('#'+id,n)
-  return n
+test('Only the selected provider is checked. Seats can share it without crossing prompts or stops',async t=>{
+ const ids=[],resolve=new Map()
+ const {send}=await office(t,{call:async(a,mode,body,signal)=>{
+  ids.push(a)
+  if(mode==='check')return a==='Claude Code'?'ready':'missing'
+  const data=JSON.parse(body.split('\n').at(-2))
+  assert.equal(data.instructions,'Short answers')
+  assert.equal(data.role,'Research')
+  return new Promise((done,reject)=>{
+   resolve.set(data.question,done)
+   signal.addEventListener('abort',()=>reject(new Error('Canceled')))
+  })
+ }})
+ const agent='Claude Code'
+ assert.equal((await send('status',{agent})).state,'ready')
+ assert.deepEqual(ids,[agent])
+ const a={...task(agent),seat:'Codex',role:'Research',instructions:'Short answers',question:'A'}
+ const b={...a,seat:'Devin',id:crypto.randomUUID(),question:'B'}
+ const r1=send('run',a),r2=send('run',b)
+ await new Promise(r=>setImmediate(r))
+ assert.equal(resolve.size,2)
+ assert.equal((await send('stop',{...a,id:b.id})).status,409)
+ assert.equal((await send('stop',a)).confirmed,true)
+ resolve.get('B')({answer:'B done'})
+ assert.equal((await r2).answer,'B done')
+ assert.notEqual((await r1).status,200)
+ assert.deepEqual(ids,[agent,agent,agent,agent,agent])
+})
+test('Selected provider is rechecked before a task and no credentials are inferred from an unavailable app',async t=>{
+ for(const state of ['login','missing','metered','unknown']){
+  const {send}=await office(t,{call:async(_,mode)=>{assert.equal(mode,'check');return state}})
+  assert.equal((await send('status',{agent:'Codex'})).state,state)
+  assert.equal((await send('run',task())).status,409)
  }
- const $=id=>elements.get(id)
- node('newTask');node('account')
- let finish
- const ctx={URL,URLSearchParams,AbortSignal,AbortController,crypto,chosen:'Codex',jobs,local:true,
-  location:{origin:here,search:'',hash:'#local='+'f'.repeat(64),pathname:'/'},history:{replaceState(){}},
-  localStorage:{getItem:k=>saved.get(k),setItem:(k,v)=>saved.set(k,v)},document:{dispatchEvent:e=>events.push(e.detail)},
-  CustomEvent:class{constructor(_,init){this.detail=init.detail}},confirm:()=>true,addEventListener(){},innerWidth:1250,
-  firstSeat:n=>n==='Codex',showSeat(){},activeJob:n=>ctx.jobs.find(j=>j.active&&j.agent===n),statusUI(){},
-  dlg:{open:false},panel(_,pic,html){ctx.dlg.open=true;for(const m of html.matchAll(/id="([^"]+)"/g))node(m[1])},
-  $,add(parent,tag,txt){const item=node();item.textContent=txt;parent.append(item);return item},
-  focusDesk(name){ctx.dlg.open=false;ctx.chosen=name},
-  async fetch(url,opts){
-   const action=url.split('/').pop(),body=JSON.parse(opts.body)
-   requests.push({action,body})
-   if(action==='status')return Response.json({agents:Object.fromEntries(agents.map(a=>[a,'ready']))})
-   if(action==='search')return Response.json({text:'Exa film notes',links:[{url:'https://example.org',title:'Source'}]})
-   if(action==='run')return new Promise(r=>{finish=()=>r(Response.json({answer:'A researched answer'}))})
-   throw Error('Unexpected path '+action)
-  }}
- ctx.window=ctx
- runInNewContext(src,ctx)
- await next();await next()
- for(const name of agents){
-  ctx.openTask(name)
-  $('#brief').value='A film question'
-  $('#submit').click()
-  await next();await next()
-  assert.deepEqual(requests.slice(-2).map(r=>r.action),['search','run'])
-  assert.equal(requests.at(-1).body.sources,'Exa film notes')
-  assert.equal(requests.at(-1).body.agent,name)
-  assert.equal(ctx.dlg.open,false)
-  assert.equal(ctx.activeJob(name).phase,'Working')
-  assert.deepEqual(events.slice(-2).map(e=>e.phase),['start','end'])
-  assert.equal(events.at(-1).requester,name)
-  finish();await next()
-  assert.equal(ctx.jobs[0].answer,'A researched answer')
-  assert.equal(ctx.activeJob(name),undefined)
-  ctx.openResult(name)
-  assert.equal($('#answer').textContent,'A researched answer')
+})
+test('Local session unlock and streamed provider events are scoped to the selected task',async t=>{
+ const {createServer}=await import('node:http')
+ const {once}=await import('node:events')
+ const {handler,localKey}=makeOffice({
+  search:async q=>({text:q,links:[]}),
+  call:async(a,m,txt,signal,spawn,start)=>{
+   if(m==='check')return 'ready'
+   start();return {answer:'Test reply'}
+  }
+ })
+ const server=createServer(handler).listen(0,'127.0.0.1')
+ await once(server,'listening')
+ t.after(()=>server.close())
+ const {request}=await import('node:http')
+ const post=(path,body,headers={})=>new Promise((resolve,reject)=>{
+  const req=request({host:'127.0.0.1',port:server.address().port,path:'/desk-api/'+path,method:'POST',
+   headers:{host:'127.0.0.1:48764',origin:here,'content-type':'application/json','x-night-access':'session',accept:'application/x-ndjson',...headers}},res=>{
+    let raw=''
+    res.on('data',d=>raw+=d)
+    res.on('end',()=>resolve({code:res.statusCode,lines:raw.trim().split('\n').map(s=>JSON.parse(s)),cookie:res.headers['set-cookie']?.[0]}))
+   });req.on('error',reject);req.end(JSON.stringify(body))
+ })
+ const d=task()
+ assert.equal((await post('status',d)).code,401)
+ const u=await post('unlock',{}, {'x-night-access':localKey})
+ assert.match(u.cookie,/HttpOnly; SameSite=Strict/)
+ const cookie=u.cookie.split(';')[0]
+ assert.equal((await post('status',d,{cookie,origin:web})).code,403)
+ for(const [path,phase] of [['search','search'],['run','work']]){
+  const res=await post(path,d,{cookie})
+  assert.equal(res.code,200);assert.deepEqual(res.lines[0],{phase,id:d.id})
+  assert.equal(res.lines[1].answer||res.lines[1].text,path==='run'?'Test reply':d.question)
  }
- ctx.openTask('Codex',true)
- $('#brief').value='A stand-alone search'
- $('#submit').click();await next()
- assert.equal(requests.at(-1).action,'search')
- assert.equal(ctx.jobs[0].label,'Exa')
- assert.equal(ctx.jobs[0].answer,'Exa film notes')
 })

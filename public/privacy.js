@@ -29,8 +29,11 @@
      const res=await fetch('./api/privacy',{method:'POST',headers:{...headers,'X-Studio':'erase-office','X-Office-Scope':user.scope||'guest',...(!user.signedIn&&device?{'X-Night-Office':device}:{})},signal:AbortSignal.timeout(20000)})
      if(!res.ok||!(await res.json()).deleted)throw Error()
     }
-    await window.webAgents?.clear()
-    const keys=['night-native','night-unlink','night-agent','night-local','night-companion','night-usage-Codex','night-usage-Devin','night-usage-Claude Code','night-shift-city-v1','gece-fm','gece-desk-lines-v1','gece-coffee-lines-v2','nightshift-tools-v1:'+id,'nightshift-gpt-v1:'+id]
+    if(globalThis.indexedDB)await new Promise((resolve,reject)=>{
+     const req=indexedDB.deleteDatabase('night-shift-accounts')
+     req.onsuccess=resolve;req.onerror=req.onblocked=reject
+    })
+    const keys=['night-profiles-v1','night-native','night-free','night-router-cost','night-sign-in-v1','night-unlink','night-agent','night-local','night-companion','night-usage-Codex','night-usage-Devin','night-usage-Claude Code','night-shift-city-v1','gece-fm','gece-desk-lines-v1','gece-coffee-lines-v2','nightshift-tools-v1:'+id,'nightshift-gpt-v1:'+id]
     if(user.signedIn)keys.push('desk-'+id)
     else keys.push('night-shift-remember-v1','night-office-v1','night-shift-tab-v1')
     for(const key of keys)for(const type of ['localStorage','sessionStorage'])window[type].removeItem(key)

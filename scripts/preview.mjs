@@ -5,9 +5,9 @@ import { pathToFileURL } from 'node:url'
 import { guestFiles } from './build.mjs'
 
 const root = new URL('../public/', import.meta.url)
-const hosted = 'https://night-shift.atakoylan.chatgpt.site/'
+import { desktopFiles, retiredFiles } from './guest.js'
 const files = new Set((await readdir(root, {withFileTypes: true}))
-  .filter(item => item.isFile() && !item.name.startsWith('.')).map(item => '/' + item.name))
+  .filter(item => item.isFile() && !desktopFiles.has(item.name) && !retiredFiles.has(item.name) && !item.name.startsWith('.')).map(item => '/' + item.name))
 const types = {
   '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json',
   '.css': 'text/css', '.svg': 'image/svg+xml', '.webp': 'image/webp',
@@ -29,13 +29,6 @@ export function preview() {
     if (!['GET','HEAD'].includes(req.method)) return reply(405, 'text/plain', 'Local preview is read-only.')
     try {
       const path = req.url.split('?')[0]
-      if (path === '/api/account' || path === '/api/exa-status') {
-        return reply(200, 'application/json', JSON.stringify(path === '/api/account' ? {signedIn:false} : {phase:'offline'}))
-      }
-      if (path === '/signin-with-chatgpt') {
-        res.writeHead(302, {Location: hosted + '?task=1'})
-        return res.end()
-      }
       const file = path === '/' ? 'index.html' : path.slice(1)
       const type = types[extname(file)]
       if ((file !== 'index.html' && !files.has(path)) || !type) return reply(404, 'text/plain', 'Not found')
@@ -56,6 +49,6 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   }
   preview().listen(port, '127.0.0.1', () => {
     console.log('Night Shift · Guest preview at http://127.0.0.1:' + port + '/')
-    console.log('Live accounts and agent pairing use ' + hosted)
+    console.log('For a personal office, use node worker/companion.mjs.')
   })
 }
