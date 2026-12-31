@@ -82,7 +82,7 @@
   window.officeAccount&&!window.officeAccount.signed()&&!window.officeAccount.hasPair(deskName)?'Set up '+deskName+' to watch live':
   !connected?'Connecting to the studio…':lastPhase==='end'&&window.studioFinding?.agent===deskName?deskName+' · View research':lastPhase==='error'&&window.studioFinding?.agent===deskName?'Exa · Search failed':
   window.officeAccount?.hasPair(deskName)&&!window.officeAccount?.checked(deskName)?deskName+' · Waiting for agent':deskName+' · Waiting for Exa'
- document.addEventListener('visibilitychange',poll)
+ document.addEventListener('visibilitychange',()=>{if(watch||window.officeAccount?.available())poll()})
  // No background polling on guest or local desks. A signed-in visitor
  // can still see an Exa report from a previously connected native plugin.
  if(window.officeAccount?.available())poll()

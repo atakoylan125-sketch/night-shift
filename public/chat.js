@@ -10,7 +10,9 @@
   'Claude Code':['https://claude.ai/code','https://claude.ai/customize/connectors','Choose Add custom connector.'],
   'Devin':['https://app.devin.ai/','https://app.devin.ai/customize?tab=mcps','Choose Myself, then Add custom MCP and HTTP.']
  }
- let key='',identity,scope=''
+ let key='',identity,scope='',nativeDesk='',previous=null
+ const nativeKey='night-native'
+ try{previous=JSON.parse(localStorage.getItem(nativeKey))}catch{}
  try{
   const entry=JSON.parse(localStorage.getItem(saved))
   if(entry?.until>Date.now())key=entry.tab
@@ -54,6 +56,9 @@
   const user=await office.ready(),next=user.scope||'guest'
   if(scope&&scope!==next){location.reload();throw Error('Your office changed.')}
   scope=next;identity=user
+  if(!user.signedIn)nativeDesk=''
+  else if(!nativeDesk&&previous?.scope===next&&previous.until>Date.now()&&firstSeat(previous.desk))nativeDesk=previous.desk
+  window.refreshDesks?.()
   return user
  }
  office.headers=headers
@@ -84,10 +89,16 @@
     b.setAttribute('aria-pressed',String(m===n));b.classList.toggle('sel',m===n)
    }
   }
+  if(native){
+   nativeDesk=n
+   try{localStorage.setItem(nativeKey,JSON.stringify({scope,desk:n,until:Date.now()+30*86400000}))}catch{}
+   window.refreshDesks?.()
+  }
   const item=pending.get(n)
   function watchForReply(){
    window.watchOffice(n);focusDesk(n)
   }
+  if(p?.seen&&p.inbox||native)button(box,'Watch desk',watchForReply)
   if(item&&item.until<=Date.now())pending.delete(n)
   if(pending.has(n)){
    add(box,'strong','Waiting for '+n)
@@ -95,7 +106,6 @@
    add(box,'small','If your chat is already waiting, watch the room. Otherwise send the request in your paired chat within five minutes.')
    button(box,'Copy request',()=>copy(ask(n,item.native),box),true)
    link(box,'Open '+n,url)
-   button(box,'Watch desk',watchForReply)
    button(box,'Cancel pending question',async()=>{
     await send('/api/question',{action:'cancel',desk:n,id:item.id})
     pending.delete(n);show(n)
@@ -155,6 +165,11 @@
    if(p&&!p.seen)button(box,'Check connection',()=>show(n))
    if(p&&!p.seen)add(box,'small','Waiting for your agent. Return here after the chat confirms the pairing.')
   }
+  if(native)button(box,'Forget this desk',()=>{
+   nativeDesk='';previous=null
+   try{localStorage.removeItem(nativeKey)}catch{}
+   window.refreshDesks?.();window.stopOfficeWatch(n);window.openTask(n)
+  })
   if(p)button(box,'Disconnect chat',async()=>{
    await send('/api/account?action=revoke&desk='+encodeURIComponent(n),{},'account')
    pending.delete(n);await refresh();window.stopOfficeWatch(n);show(n)
@@ -164,7 +179,7 @@
   button(box,'Back to task',()=>window.openTask(n))
   link(box,'Privacy & data','./privacy.html')
  }
- window.webChat={show,headers,paired:n=>!!pair(n)?.inbox&&!!pair(n)?.seen,received(rows){
+ window.webChat={show,headers,paired:n=>!!pair(n)?.inbox&&!!pair(n)?.seen||n===nativeDesk&&!!identity?.signedIn,received(rows){
   for(const row of rows){
    const task=pending.get(row.requester)
    if(task&&task.question===row.question&&row.at>=task.until-301000){
@@ -177,7 +192,13 @@
  if(target){
   const name=names.find(n=>n.toLowerCase()===target)
   if(name)show(name)
- }else if(key)refresh().then(()=>{if(office.available())window.resumeReports()}).catch(()=>{})
+ }else if(key||previous)refresh().then(()=>{if(office.available()&&key)window.resumeReports()}).catch(()=>{})
+ window.addEventListener('focus',async()=>{
+  if(!key&&!identity?.signedIn)return
+  const old=pair(chosen)
+  if(!old||old.seen)return
+  try{await refresh();if(pair(chosen)?.seen){window.watchOffice(chosen);focusDesk(chosen)}}catch{}
+ })
  document.addEventListener('visibilitychange',()=>{
   if(!document.hidden&&dlg.open&&$('#webChat')&&(!pair(chosen)?.seen||pending.has(chosen)))show(chosen)
  })

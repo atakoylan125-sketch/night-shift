@@ -289,3 +289,34 @@ dialog:has(:is(#directTask,#directSetup,#directResult)){width:min(510px,94vw);pa
 
 #webChat .row .sel{color:var(--mint);border-color:var(--mint)}
 #webChat details{margin-top:10px}
+/* In-browser connections */
+.tag.online:before{content:"";border:1.5px solid currentColor;width:7px;height:7px;border-radius:50%}
+.tag.busy:before{box-shadow:0 0 7px #64ffc1;animation:deskBlink 1.3s ease-in-out infinite}
+@keyframes deskBlink{50%{opacity:.56}}
+@media(prefers-reduced-motion:reduce){.tag.busy:before{animation:none}}
+#cloudBody{margin-top:9px}
+#cloudBody .cloudLine{border-bottom:1px solid #d5cdec26;padding:14px 0;font-size:16px}
+#cloudBody .cloudLine:first-child{padding-top:8px}
+#cloudBody strong{color:var(--mint);font-size:17px}
+#cloudBody .cloudLine small{display:block;color:#d4cfe4;line-height:1.45;margin:7px 0 4px;font-size:14px}
+#cloudBody summary{cursor:pointer;font-weight:600;line-height:1.55}
+#cloudBody details[open] summary{color:var(--mint)}
+#cloudBody a{display:inline-block;font-size:14px;color:var(--mint);padding:7px 0}
+#cloudBody .cloudActions{display:flex;gap:7px;flex-wrap:wrap;margin:11px 0 4px}
+#cloudBody .cloudActions button{flex:1 0 auto;font-size:14px;padding:10px 8px}
+#cloudBody .wide{width:100%;margin-top:10px}
+#cloudBody input:not([type=checkbox]){width:100%;font-size:16px;margin-top:7px}
+#cloudBody .remember{cursor:pointer;display:flex;gap:9px;align-items:center;color:#d4cfe4;font-size:14px;line-height:1.4;padding-top:15px}
+#cloudBody .remember input{flex:none;width:17px;height:17px;accent-color:var(--mint);margin:0}
+#setupBottom a{color:var(--mint)}
+#directSetup #directFeedback:not(:empty){display:block;margin-top:12px}
+#content #cloudBody button.primary{background:var(--mint);color:#131c2e;border:0}
+#content #cloudBody button.primary:hover{background:#b9ffe4}
+#content #cloudBody button:disabled{opacity:.52}
+
+#cloudBody .chatSeats{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:15px}
+#cloudBody .chatSeats button{font-size:15px;justify-content:flex-start;padding:13px 12px;gap:9px;background:#171a31}
+#cloudBody .chatSeats button:before{content:'';width:9px;height:9px;border-radius:3px;background:#8ee7dd}
+#cloudBody .chatSeats button[data-desk='Claude Code']:before{background:#ffb48a}
+#cloudBody .chatSeats button[data-desk=Devin]:before{background:#dab6ff}
+#cloudBody .chatSeats button:hover{border-color:var(--mint);background:#272e43}

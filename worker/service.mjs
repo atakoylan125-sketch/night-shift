@@ -1,3 +1,4 @@
+import {devinWeb} from './devin-web.mjs'
 import {research} from './research.mjs'
 import {erase,shortStore,tidy} from './retention.mjs'
 
@@ -17,11 +18,12 @@ export function busy(request,path,now=Date.now()){
 }
 export async function service(request,env,ctx){
  const path=new URL(request.url).pathname
- if(!['/desk','/mcp','/api/account','/api/question','/api/exa-status','/api/exa-watch','/api/privacy'].includes(path))
+ if(!['/desk','/mcp','/api/account','/api/question','/api/exa-status','/api/exa-watch','/api/privacy','/api/devin'].includes(path))
   return new Response('Not found',{status:404})
  const fail=(error,status=503)=>Response.json({error},{status,headers:{'Cache-Control':'no-store','Retry-After':'60'}})
- if(!env.DB)return fail('Live storage is unavailable. Try again later.')
  if(busy(request,path))return fail('The studio is busy. Retry in one minute.',429)
+ if(path==='/api/devin')return devinWeb(request)
+ if(!env.DB)return fail('Live storage is unavailable. Try again later.')
  try{
   if(ctx?.waitUntil)ctx.waitUntil(tidy(env.DB,env.BUCKET))
   const store=shortStore(env.DB,env.BUCKET)

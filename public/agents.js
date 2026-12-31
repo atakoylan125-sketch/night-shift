@@ -1,4 +1,4 @@
-// The browser owns the animation. Only real jobs or explicit replays wake a desk.
+// Connected desks stay awake. A separate status marks actual work.
 const local=location.origin==='http://127.0.0.1:48764'
 const names=['Codex','Claude Code','Devin','ChatGPT']
 const firstSeat=name=>name==='ChatGPT'||name==='Codex'
@@ -107,8 +107,10 @@ function placeLabels(){
   const id=p.name,pos=p,el=agentButton(id)
   const [x,y]=project(pos.x,1,pos.z+10)
   el.hidden=y>H*.87||x<0||x>W||y<0
+  const ready=!!window.deskReady?.(id)
+  el.classList.toggle('online',ready&&!busy(id))
   el.classList.toggle('busy',busy(id));el.classList.toggle('waiting',id==='Codex'&&awaiting())
-  el.title=callerView?'Replay with '+id:id+' · '+(previewing(id)?'Preview':id==='Codex'&&awaiting()?'Waiting for approval':busy(id)?'Working':'Sleeping')
+  el.title=callerView?'Replay with '+id:el.textContent+' · '+(previewing(id)?'Preview':id==='Codex'&&awaiting()?'Waiting for approval':busy(id)?'Working':ready?'Connected · Ready':'Sleeping')
   if(el.hidden)continue
   const width=el.offsetWidth,xx=clamp(x*innerWidth/W,width/2+3,innerWidth-width/2-3)
   let yy=y*canvas.clientHeight/H+2

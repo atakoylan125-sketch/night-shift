@@ -5,7 +5,7 @@ import {dirname,join,resolve} from 'node:path'
 import {fileURLToPath,pathToFileURL} from 'node:url'
 import {execFileSync} from 'node:child_process'
 const root=fileURLToPath(new URL('../',import.meta.url))
-const assets=['chat.js','app.js','direct.js','agents.js','exa-client.js','exa-mark.webp','exa-scene.js','exa.js','favicon.svg','icons.js','nazar-title.jpg','nazar.jpg','night-0.mp3','night-1.mp3','night-2.mp3','night-3.mp3','place.js','places.json','privacy.html','privacy.js','radio.js','room.js','signals.js','style.css','tablet.js','tools.js','winter.js']
+const assets=['connect.js','web-agents.js','chat.js','app.js','direct.js','agents.js','exa-client.js','exa-mark.webp','exa-scene.js','exa.js','favicon.svg','icons.js','nazar-title.jpg','nazar.jpg','night-0.mp3','night-1.mp3','night-2.mp3','night-3.mp3','place.js','places.json','privacy.html','privacy.js','radio.js','room.js','signals.js','style.css','tablet.js','tools.js','winter.js']
 const mac=`#!/bin/zsh
 cd "$(dirname "$0")" || exit 1
 export PATH="$PATH:/opt/homebrew/bin:/usr/local/bin:$HOME/.local/bin:$HOME/.devin/bin"

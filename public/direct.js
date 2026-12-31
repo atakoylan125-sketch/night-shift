@@ -1,6 +1,7 @@
 // On-demand tasks. No polling or background launches for unconnected visitors.
 ;(()=>{
  const here='http://127.0.0.1:48764',web='https://night-shift.atakoylan.chatgpt.site'
+ const cloud=window.webAgents
  const tokenName=local?'night-local':'night-companion'
  const get=k=>{try{return localStorage.getItem(k)||''}catch{return ''}}
  const save=(k,v)=>{try{if(v)localStorage.setItem(k,v);else localStorage.removeItem(k)}catch{}}
@@ -13,15 +14,18 @@
  const button=(parent,title,fn,cls='')=>{const b=add(parent,'button',title);b.type='button';b.className=cls;b.onclick=fn;return b}
  const link=(parent,title,url)=>{const a=add(parent,'a',title);a.href=url;a.target='_blank';a.rel='noopener noreferrer';return a}
  const query=new URLSearchParams(location.search)
- let auth=get(tokenName),info=null,problem='',draft='',research=true,personal=false,connecting=false
+ let auth=(local||query.has('desktop'))?get(tokenName):'',info=null,problem='',draft='',research=true,personal=false,connecting=false
  let currentUser=null,loading=null
  const hash=new URLSearchParams(location.hash.slice(1))
  const claim=hash.get('link'),start=hash.get('local')
  if(claim||start)history.replaceState({},'',location.pathname+location.search)
  if(local&&start&&/^[0-9a-f]{64}$/.test(start)){auth=start;save(tokenName,start)}
  if(desks.includes(get('night-agent')))chosen=get('night-agent')
- const ready=n=>info?.agents?.[desk(n)]==='ready'
- const connected=()=>desks.filter(ready)
+ const viaWeb=n=>n==='Devin'&&!!cloud?.connected(n)
+ const ready=n=>viaWeb(n)||info?.agents?.[desk(n)]==='ready'
+ const paired=n=>window.webChat?.paired(n)?n:firstSeat(n)&&window.webChat?.paired(n==='Codex'?'ChatGPT':'Codex')?(n==='Codex'?'ChatGPT':'Codex'):null
+ window.deskReady=n=>!!(ready(n)||paired(n)||(firstSeat(n)&&chatStatus()==='ready'))
+ const connected=()=>desks.filter(n=>ready(n)||paired(n))
  const displayErr=e=>e.name==='TimeoutError'?'The request timed out. Check the provider before retrying.':e.name==='TypeError'?'Cannot reach the local office. Start Night Shift on your computer and allow local network access.':e.message
  async function request(path,body={},signal,timeout=18000){
   if(!local&&location.origin!==web)throw Error('Use the original web office or your local copy.')
@@ -38,9 +42,10 @@
   btn.classList.toggle('signed',!!n)
   btn.querySelector('span').textContent=n?n+' connected':connecting?'Checking…':'Connect'
   btn.title=n?connected().map(label).join(', '):'Connect your agents'
-  const main=$('#newTask'),name=!n&&!auth?'Ask Exa':'New task'
+  const main=$('#newTask'),name='New task'
   main.title=name;main.setAttribute('aria-label',name);main.querySelector('span').textContent=name
  }
+ window.refreshDesks=()=>{header();statusUI();window.repaintTask?.()}
  async function check(){
   if(loading)return loading
   loading=(async()=>{
@@ -55,6 +60,7 @@
  }
  function feedback(s){const out=$('#directFeedback');if(out)out.textContent=s}
  function drawConnections(back){
+  if(!local&&cloud&&!info)return window.showConnections({desk:chosen,draft,problem,back,onTask:openTask})
   panel('Your agents','agents','<div id="directSetup"><div id="setupBody"></div><small role="status" id="directFeedback"></small><div id="setupBottom"></div></div>')
   const box=$('#setupBody'),bottom=$('#setupBottom')
   if(!info){
@@ -62,19 +68,8 @@
     add(box,'p',problem||'Open the private address shown in the Night Shift terminal on this computer.')
     button(box,'Check again',()=>connections(back),'primary wide')
    }else{
-    add(box,'p','Use the agents on your computer. Once connected, start tasks here and watch the room without opening a chat.')
-    const a=add(box,'a','Download Night Shift');a.className='download';a.href='./Night-Shift.zip';a.download='Night-Shift.zip'
-    const steps=add(box,'ol','')
-    add(steps,'li','Unzip the folder. Open Start Night Shift.command on Mac or Start Night Shift.cmd on Windows.')
-    add(steps,'li','Sign in to an installed agent once. Keep the terminal open while you work.')
-    add(steps,'li','Work in the window that opens, or select “Link web office” there to use this site.')
-    const req=add(box,'small','Requires ');link(req,'Node.js 22 or later','https://nodejs.org/en/download');req.append(' and one official command-line app. On Linux, start with node worker/companion.mjs.')
-    const apps=add(box,'div','');apps.className='appDocs'
-    labels.forEach((n,i)=>link(apps,n,docs[i]))
-    if(problem)feedback(problem)
-    if(auth)button(box,'Reconnect',()=>connections(back),'wide')
-    if(window.webChat)button(box,'Use a web chat without installing',()=>window.webChat.show(chosen,draft),'wide')
-    button(box,'Search with Exa only',()=>openTask(chosen,true),'wide')
+    add(box,'p','This browser could not load connections. Refresh the office to try again.')
+    button(box,'Search with Exa',()=>openTask(chosen,true),'wide')
    }
   }else{
    const hint=add(box,'small',local?'Connected to this computer. Sign in through each official app.':'Linked to this computer. Leave Night Shift running to send tasks.')
@@ -125,6 +120,7 @@
   link(bottom,'Privacy & data','./privacy.html')
  }
  async function connections(back=false){
+  if(!local&&cloud&&!info){problem='';return drawConnections(back)}
   panel('Your agents','agents','<p id="agentWait" role="status">Checking your computer…</p>')
   const n=$('#agentWait')
   await check()
@@ -152,28 +148,35 @@
   function paint(){
    tabs.forEach((b,i)=>{b.setAttribute('aria-pressed',String(desks[i]===chosen));b.classList.toggle('sel',desks[i]===chosen)})
    const running=!!activeJob(chosen)
-   $('#personalLine').hidden=!(local&&info?.personalExa&&(research||only))
+   const browser=viaWeb(chosen)
+   $('#personalLine').hidden=!((cloud?.personal()||local&&info?.personalExa)&&(research||only))
    submit.disabled=!only&&connecting
-   submit.textContent=running?'View active task':only?'Search with Exa':connecting?'Checking…':ready(chosen)?'Start task':window.webChat?.paired(chosen)?'Use paired chat':'Connect '+label(chosen)
-   hint.textContent=running?'This desk has a task in progress.':only?'Free Exa search. Results open in this room.':ready(chosen)?(research?'Exa receives your question. Sources go to ':'This task goes to ')+label(chosen)+' on your computer. Your plan limits apply.':window.webChat?.paired(chosen)?'Your chat can collect this question and send back an Exa report.':'Use your desktop agent or choose a web chat for research.'
+   submit.textContent=running?'View active task':only?'Search with Exa':connecting?'Checking…':ready(chosen)?'Start task':paired(chosen)?'Use paired chat':'Connect '+label(chosen)
+   hint.textContent=running?'This desk has a task in progress.':only?'Search for sources without running a model.':browser?
+    'Starts a real Devin cloud session on your organization’s plan.'+
+     (research?' Your question goes to Exa first.':''):ready(chosen)?'This uses your connected app and its plan.':paired(chosen)?'Your paired chat can pick up a research question.':chosen==='Devin'?'Pair your chat or connect your Devin account.':'Pair your own chat for research. It may ask you to confirm each question.'
   }
+  window.repaintTask=()=>{if(area.isConnected&&$('#brief')===area)paint()}
   button(footer,only?'Use an agent':'Exa only',()=>openTask(chosen,!only))
   if(jobs.length||window.studioFindings?.length)button(footer,'Results',()=>openResult())
-  if(!local&&!only&&!info&&window.webChat)button(footer,'Use web chat',()=>window.webChat.show(chosen,area.value))
+
   button(footer,'Connections',()=>connections(only?'search':'task'))
   submit.onclick=()=>{
    if(activeJob(chosen))return openResult(chosen)
-   if(!only&&!ready(chosen)&&window.webChat?.paired(chosen))return window.webChat.show(chosen,area.value)
+   if(!only&&!ready(chosen)&&paired(chosen))return window.webChat.show(paired(chosen),area.value)
+   if(!only&&!ready(chosen)&&!local&&!info&&chosen!=='Devin'&&window.webChat)return window.webChat.show(firstSeat(chosen)?'ChatGPT':chosen,area.value)
    if(!only&&!ready(chosen))return connections('task')
    const question=area.value.trim()
    if(!question){feedback('Write a question first.');area.focus();return}
    if((research||only)&&question.length>1000){feedback('Exa accepts up to 1,000 characters here. Shorten the search or turn Exa off.');return}
-   if(!only&&!get('night-usage-'+chosen)){
+   const browser=viaWeb(chosen)
+   if(!only&&browser&&chosen==='Devin'&&!confirm('Start a Devin cloud session? It may access connected resources and use your organization’s credits. '+(research?'Search excerpts will go to Devin. ':'')+'Closing this tab does not stop Devin.'))return
+   if(!only&&!browser&&!get('night-usage-'+chosen)){
     if(!confirm('Use '+label(chosen)+' on this computer? Tasks count toward your provider limits. Extra usage may cost money if you enabled it. No tasks will run without a click.'))return
     save('night-usage-'+chosen,'ok')
    }
    submit.disabled=true
-   run(chosen,question,only,only||research,personal&&local&&!!info?.personalExa)
+   run(chosen,question,only,only||research,personal&&!!(cloud?.personal()||local&&info?.personalExa))
   }
   area.onkeydown=e=>{if((e.ctrlKey||e.metaKey)&&e.key==='Enter'&&!e.isComposing){e.preventDefault();submit.click()}}
   paint()
@@ -185,6 +188,7 @@
   const area=$('#answer')
   area.textContent=j.answer||j.error&&'No answer received.'||j.phase
   const links=$('#sourceList');links.replaceChildren()
+  if(j.session)link(links,'Open session in Devin ↗',j.session).className='source'
   if(j.only&&j.links?.length){
    area.textContent=j.links.length+' sources'
    links.classList.add('searchResults')
@@ -203,12 +207,11 @@
    button(tools,'Watch desk',()=>focusDesk(j.agent),'primary')
   }else if(j.active){
    button(tools,'Watch desk',()=>focusDesk(j.agent),'primary')
-   button(tools,'Stop',()=>j.control.abort())
+   button(tools,j.session?'Stop watching':'Stop',()=>j.control.abort())
   }else{
-   if(j.answer)button(tools,'Copy answer',async()=>{try{await navigator.clipboard.writeText(j.answer);feedback('Copied.')}catch{feedback('Select the answer and copy it manually.')}})
+   if(j.answer&&!j.session)button(tools,'Copy answer',async()=>{try{await navigator.clipboard.writeText(j.answer);feedback('Copied.')}catch{feedback('Select the answer and copy it manually.')}})
    button(tools,j.error?'Edit task':'New task',()=>{if(j.error)draft=j.prompt;openTask(j.agent,j.error&&j.only)},'primary')
-   if(j.error&&window.webChat&&!info)button(tools,'Use web chat',()=>window.webChat.show(j.agent,j.prompt))
-   else if(j.error)button(tools,'Connect',()=>connections('task'))
+   if(j.error)button(tools,'Connect',()=>connections('task'))
   }
  }
  function openResult(name,id){
@@ -228,6 +231,7 @@
  }
  const fire=(j,phase,extra={})=>document.dispatchEvent(new CustomEvent('gece:tool',{detail:{tool:'exa',phase,query:j.prompt,run:j.id,requester:j.agent,...extra}}))
  async function run(agent,question,only,useExa,usePersonal){
+  const webTask=viaWeb(agent),key=usePersonal&&cloud?.exa()
   if(activeJob(agent))return
   const j={agent,id:crypto.randomUUID(),control:new AbortController(),label:only?'Exa':label(agent),active:true,prompt:question,only,links:[]}
   const sig=j.control.signal
@@ -237,8 +241,8 @@
   try{
    if(useExa){
     stage='search';update(j,'Searching');fire(j,'start')
-    const result=info?await request('search',{agent,question,id:j.id,personal:!!usePersonal},sig,42000):
-     await nightSearch.search(question,{signal:AbortSignal.any([sig,AbortSignal.timeout(35000)])})
+    const result=info&&!webTask&&!key?await request('search',{agent,question,id:j.id,personal:!!usePersonal},sig,42000):
+     await nightSearch.search(question,{key:key||undefined,signal:AbortSignal.any([sig,AbortSignal.timeout(35000)])})
     sig.throwIfAborted()
     j.links=result.links||[];sources=result.text||''
     const first=j.links.find(x=>x.url.startsWith('https:'))
@@ -249,7 +253,9 @@
    if(only)j.answer=sources
    else{
     stage='agent';update(j,'Working')
-    const out=await request('run',{agent,question,id:j.id,sources},sig,265000)
+    const out=webTask?await cloud.run(agent,question,sources,{signal:sig,approved:agent==='Devin',progress:({url,phase})=>{
+     j.session=url;update(j,phase)
+    }}):await request('run',{agent,question,id:j.id,sources},sig,265000)
     sig.throwIfAborted();j.answer=out.answer
    }
    if(!j.answer)throw Error('No answer returned.')
@@ -259,7 +265,7 @@
    update(j,'View result')
   }catch(e){
    if(stage==='search')fire(j,sig.aborted?'cancel':'error')
-   j.error=sig.aborted?'Stopped on this device. Previous requests may count toward your limits.':stage==='search'&&!info&&e.name==='TypeError'?'This browser could not reach Exa. Open Connect and use the desktop office for a direct search.':displayErr(e)
+   j.error=sig.aborted?(j.session?'Stopped watching. Stop the session in Devin to avoid further usage.':'Stopped waiting. Previous requests may count toward your limits.'):e.name==='TypeError'&&!local?(stage==='search'?'Could not reach Exa. Check your network or try without web search.':'Could not reach the provider. Check your account before retrying.'):displayErr(e)
    j.active=false;j.answer=sources
    jobs=[j,...jobs.filter(x=>x!==j)]
    if(stage==='search'&&!sig.aborted)fire(j,'cancel')
@@ -269,7 +275,7 @@
  }
  window.refreshReports=()=>{const id=$('#directResult')?.dataset.id;if(dlg.open&&id&&window.studioFindings?.some(s=>s.id===id))openResult(null,id)}
  window.openTask=openTask;window.openResult=openResult
- $('#newTask').onclick=()=>openTask(chosen,!info&&!auth)
+ $('#newTask').onclick=()=>openTask(chosen)
  $('#account').onclick=()=>connections()
  window.officeAccount={
   available:()=>!!currentUser?.signedIn,signed:()=>!!currentUser?.signedIn,headers:()=>({}),hasPair:()=>false,checked:()=>false,
@@ -283,12 +289,13 @@
  window.addEventListener('storage',e=>{if(e.key==='night-erased'||e.key===tokenName)location.reload()})
  async function init(){
   header()
+  if(!local&&cloud)await cloud.init()
   if(claim&&!local&&/^[a-f0-9]{64}$/.test(claim)){
    try{const data=await request('claim',{code:claim});auth=data.access;save(tokenName,auth)}
    catch(e){problem=displayErr(e);drawConnections(false);return}
   }
   if(auth)await check()
-  if(connected().length&&!ready(chosen))chosen=connected()[0]
+  if(connected().length&&!ready(chosen)&&!paired(chosen))chosen=connected()[0]
   if(dlg.open)return
   if(query.has('connect')||query.has('setup')||local&&start&&!connected().length||claim&&!connected().length)return drawConnections(false)
   if(query.has('exa'))openTask(chosen,true)

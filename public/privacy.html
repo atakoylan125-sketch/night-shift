@@ -27,22 +27,23 @@ small{font-size:.88rem}#status{display:block;margin:8px 0 0;color:#98e4d1}#statu
 <body><main>
 <header><a href="./"><img src="favicon.svg" alt="" width="34" height="34">Night Shift</a><span>31 December 2026</span></header>
 <h1>Privacy &amp; data</h1>
-<p>Start a task only when you choose. The desktop office uses official apps on your computer. Night Shift does not ask for your ChatGPT, Claude or Devin password. Sign in through each provider.</p>
+<p>Start a task only when you choose. Never enter your chat password, login cookies or recovery codes here.</p>
 <p><a href="#controls">Manage my data</a></p>
 <h2>Where a task goes</h2>
-<p>When you choose web search, Exa receives your question. The free search option uses no personal key. An optional personal key stays in the local process until you forget it or quit. A search made with that key counts toward your Exa plan. If you select an agent, its official app receives the question and any search excerpts. Each provider applies its own terms, retention and usage limits. Avoid sending confidential material.</p>
-<p>The local helper listens on your computer only. Direct tasks, answers and source links stay in the open tab and the local process while in use. Night Shift does not save them to its hosted database. Closing the tab can interrupt a request. The provider may retain a copy.</p>
-<h2>On your computer</h2>
-<p>Using the local office alone requires no link to the hosted site. If you choose Link web office, the original site in this browser can send tasks through your running helper. A one-use invitation expires in 90 seconds. The browser remembers its access key and the helper stores a matching digest for 30 days. Choose Unlink web office to revoke access. Signing out of an agent is separate.</p>
+<p>Search sends your question to Exa. Free searches use no key. If you enable a personal key on a search, it goes directly to Exa and may use your credits. Avoid confidential data.</p>
+<p>For Devin, this site relays your organization ID and dedicated service key over HTTPS to Devin for verification, starting and checking sessions. It also relays your prompt and any selected excerpts when starting a session. Night Shift does not write them to its database. Use a limited, expiring Member key. Your Devin organization controls billing, retention and access. Closing the page or disconnecting cannot stop cloud sessions. Manage them in Devin.</p>
+<h2>On this device</h2>
+<p>The browser holds direct answers in the open tab. When Remember is enabled, this browser stores an encrypted copy of connection keys with a local decryption key for up to 30 days. Expired copies are cleared on the next visit. Anyone using this browser profile can use these connections. Uncheck Remember on shared devices. Disconnect removes the saved connection here. Revoke keys separately with the provider.</p>
+<p>Previously paired desktop apps can still use their original local connection. Use Unlink web office in that app to revoke access.</p>
 <p>Room preferences, shortcuts and the last desk selection stay in browser storage. Nearby city matching happens locally. Optional screen sharing is rendered on this device without audio. Clearing this browser does not sign you out of your providers.</p>
 <h2>Optional web chat</h2>
-<p>With Use web chat, your question is held for up to five minutes for a single pickup. Only send non-sensitive questions. The connected Night Shift plugin on your account or anyone with the matching private desk code can collect a question addressed to that connection and send research reports. Never share the pairing message. Your provider may keep it in your chat. Pairing lasts eight hours by default. If you select Remember, it lasts up to 30 days and a guest browser stores a private office identifier locally. Disconnect chat stops access. The controls below remove your office data.</p>
+<p>When you pair a chat, your question is held for up to five minutes for a single pickup. Only send non-sensitive questions. The connected Night Shift plugin on your account or anyone with the matching private desk code can collect a question addressed to that connection and send research reports. Never share the pairing message. Your provider may keep it in your chat. Pairing lasts eight hours by default. If you select Remember, it lasts up to 30 days and a guest browser stores a private office identifier locally. Disconnect chat stops access. The controls below remove your office data.</p>
 <h2>Research reports</h2>
 <p>Reports sent by a separate Night Shift plugin may include a question, answer, sources and time and expire within eight hours. Earlier run records expire after 72 hours and inactive link records after 90 days. Retired links cannot send new reports. Expired records are cleared in batches. Hosting providers may retain separate security logs and backups.</p>
 <p>The original office at night-shift.atakoylan.chatgpt.site is operated by <a href="https://github.com/atakoylan125-sketch">Ata Koylan</a>. The hosted office uses a signed-in identifier or a temporary browser key for older reports. OpenAI Sites and Cloudflare handle hosting and may process requests, IP addresses and storage outside your country. Independent copies have their own operators.</p>
 <section id="controls">
 <h2>Your controls</h2>
-<p>To revoke a web connection, open Connect on your computer and select Unlink web office. Use the controls below to clear this browser and any reports accessible to this office.</p>
+<p>Open Connect to disconnect providers or forget your Exa key. Use the controls below to clear this browser and any reports accessible to this office.</p>
 <p id="scope">Open the live office to manage stored reports.</p>
 <button id="erase" type="button" hidden>Delete office data</button>
 <small id="status" role="status"></small>
@@ -50,4 +51,4 @@ small{font-size:.88rem}#status{display:block;margin:8px 0 0;color:#98e4d1}#statu
 <h2>Questions and rights</h2>
 <p>Depending on where you live, you may request access, correction or deletion, ask about transfers, or object to processing. Use the controls above or <a href="https://github.com/atakoylan125-sketch/night-shift/issues/new?title=Private%20contact%20request">request a private contact channel</a> from the project owner. GitHub issues are public. Post only the request for contact, never your details, credentials or reports. You may also contact your local data protection authority.</p>
 <a href="./">Back to the office</a>
-</main><script src="privacy.js?v=29"></script></body></html>
+</main><script src="web-agents.js?v=clean31"></script><script src="privacy.js?v=clean31"></script></body></html>
