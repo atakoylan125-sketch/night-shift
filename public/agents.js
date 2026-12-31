@@ -20,7 +20,14 @@ let chosen='Codex',health={},jobs=[],lastGood=0,storeData={rules:'',drafts:[],Ch
 let storeKey=''
 function loadBriefs(key){
  storeKey=key
- try{Object.assign(storeData,JSON.parse(localStorage.getItem(key)||'{}'))}catch{}
+ try{
+  const data=JSON.parse(localStorage.getItem(key)||'{}')
+  if(Array.isArray(data.drafts)){
+   const recent=data.drafts.filter(item=>item.created>Date.now()-72*3600000)
+   if(recent.length!==data.drafts.length){data.drafts=recent;localStorage.setItem(key,JSON.stringify(data))}
+  }
+  Object.assign(storeData,data)
+ }catch{}
 }
 if(local)loadBriefs('briefs-v2')
 const persist=()=>{try{if(!storeKey)return;localStorage.setItem(storeKey,JSON.stringify(storeData))}catch{saved=false}}
@@ -416,6 +423,8 @@ async function dispatch(){
 }
 function add(el,tag,txt){let n=document.createElement(tag);n.textContent=txt;el.append(n);return n}
 function refresh(){
+ const openDrafts=storeData.drafts.filter(item=>item.created>Date.now()-72*3600000)
+ if(openDrafts.length!==storeData.drafts.length){storeData.drafts=openDrafts;persist()}
  statusUI()
  let on=live(),run=activeJob(chosen)
  if(local){

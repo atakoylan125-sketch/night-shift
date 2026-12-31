@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#16162c">
+<meta name="referrer" content="no-referrer">
+<title>Privacy &amp; data · Night Shift</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;background:#101022;color:#e3e1f2;font:16px/1.6 system-ui,sans-serif}
+body{margin:0;background:radial-gradient(ellipse at 15% 0,#34254588,transparent 46%),linear-gradient(#16162c,#101022)}
+main{margin:auto;width:min(100% - 36px,680px);padding:32px 0 70px}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;color:#b7b2cf;font-size:14px}
+header a{display:flex;gap:10px;align-items:center;text-decoration:none;color:#fff0d5;font-weight:750;font-size:18px}
+a{color:#97eed3;text-underline-offset:4px}a:focus-visible,button:focus-visible{outline:2px solid #91efce;outline-offset:4px}
+img{image-rendering:pixelated}h1,h2{color:#fff0d5;line-height:1.16;letter-spacing:-.03em}
+h1{font-size:clamp(2.1rem,6vw,3rem);margin:40px 0 14px}h2{font-size:1.23rem;margin:30px 0 12px}
+p{margin:10px 0 16px}p,dd{overflow-wrap:anywhere}
+dl,section{background:#22223c;border:1px solid #ffffff24;padding:6px 21px;border-radius:18px;margin:24px 0}
+dl div{display:grid;grid-template-columns:110px 1fr;padding:15px 0;gap:5px}dl div+div{border-top:1px solid #ffffff1a}dt{color:#ffd290;font-weight:700}dd{margin:0}
+section{padding:20px}section h2{margin:0}button{background:#392939;border:1px solid #e1a39988;color:#ffcabb;font:inherit;font-weight:650;padding:10px 15px;border-radius:11px;cursor:pointer}button:disabled{opacity:.6}button:hover{background:#553541}
+small{font-size:.88rem}#status{display:block;margin:8px 0 0;color:#98e4d1}#status:empty{margin:0}
+@media(max-width:470px){dl div{grid-template-columns:1fr}header{flex-wrap:wrap}section,dl{padding-inline:15px}}
+</style>
+</head>
+<body><main>
+<header><a href="./"><img src="favicon.svg" alt="" width="34" height="34">Night Shift</a><span>31 December 2026</span></header>
+<h1>Privacy &amp; data</h1>
+<p>Explore the room without connecting an agent. If you connect one, Night Shift displays the updates you choose to send. It has no access to your entire chat history. Your automation runs in your own tool, even when the room is closed.</p>
+<p><a href="#controls">Manage my data</a></p>
+<h2>What the office remembers</h2>
+<dl>
+<div><dt>8 hours</dt><dd>Pairing codes expire 8 hours after issue. Each desk keeps its latest research report for up to 8 hours after the last update. It can include the agent, question, short answer, source links, status and time.</dd></div>
+<div><dt>72 hours</dt><dd>Automation reports expire 72 hours after their last update. Each link keeps up to 50 finished or stale runs, plus active runs. Reports can include a task, run ID, status, message, result link, Exa activity and timestamps.</dd></div>
+<div><dt>90 days</dt><dd>Automation links expire after 90 days without setup, a check or a report. We keep the desk, label, timestamps, office identifier and a digest of the write key. Disconnecting disables the key immediately. Disabled links are removed within the next 72-hour retention cycle.</dd></div>
+</dl>
+<p>Expired records stop appearing at the cutoff. Cleanup removes them in batches during service activity and maintenance. Physical deletion can take longer during outages or backlogs. A live viewing indicator expires after 45 seconds. Hosting providers may retain separate security logs or backups under their own policies.</p>
+<h2>On this device</h2>
+<p>Room preferences, saved shortcuts, instructions and unfinished text stay in browser storage until changed or cleared. Saved task drafts are pruned after 72 hours when next loaded or refreshed. The browser can keep a recovery key for your guest office. Temporary desk access stays in the tab. Use a personal device and keep keys private.</p>
+<p>The city starts with a time zone estimate. If you choose “Find nearby city”, the browser asks for permission and matches coordinates locally. Night Shift stores only the selected label on this device. Optional screen sharing is rendered locally without audio. The studio does not upload your screen.</p>
+<h2>How reports reach you</h2>
+<p>The original office at night-shift.atakoylan.chatgpt.site is operated by Ata (GitHub account <a href="https://github.com/atakoylan125-sketch">atakoylan125-sketch</a>). We use an account identifier from the host or a random browser key to keep offices separate. We use reports to provide the connection you request and limited technical data for our legitimate interest in keeping the service reliable and preventing abuse.</p>
+<p>OpenAI Sites and Cloudflare provide hosting, traffic handling and storage. They may process identifiers, IP addresses and requests outside your country. Independent copies have their own operators. Your agent, search provider and workflow service handle what you send them under their own policies. They may charge for your usage. Night Shift does not sell reports, run paid searches or send your reports to the public GitHub repository.</p>
+<p>Use short, non-sensitive summaries. Never include passwords, personal details, financial information, client footage or links containing credentials. Use the designated private credential fields for connection keys.</p>
+<section id="controls">
+<h2>Your controls</h2>
+<p>To keep an automation, choose <strong>Automations</strong>, open its connection and select <strong>Clear saved runs</strong>. Disconnect it there to stop new reports. Neither action cancels a job in your provider.</p>
+<p id="scope">Open the live office to manage stored reports.</p>
+<button id="erase" type="button" hidden>Delete office data</button>
+<small id="status" role="status"></small>
+</section>
+<h2>Questions and rights</h2>
+<p>Depending on where you live, you may request access, correction or deletion, ask about transfers, or object to processing. Use the controls above or <a href="https://github.com/atakoylan125-sketch/night-shift/issues/new?title=Private%20contact%20request">request a private contact channel</a> from the project owner. GitHub issues are public. Post only the request for contact, never your details, credentials or reports. You may also contact your local data protection authority.</p>
+<a href="./">Back to the office</a>
+</main><script src="privacy.js?v=27"></script></body></html>

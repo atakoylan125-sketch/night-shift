@@ -32,7 +32,7 @@
    const key=keyFor(row),old=seen.get(key),active=row.status==='running'
    if(old&&old.updated===row.updated&&old.status===row.status&&old.message===row.message)continue
    seen.set(key,row)
-   const recent=!first&&data.now-row.updated<20000
+   const recent=!first&&data.now-row.updated<40000
    if(row.exa){
     const continuing=old?.exa&&old.status==='running'
     if(!continuing&&(active||(recent&&row.started!==row.updated&&!['stale','stopped'].includes(row.status))))exa(row,'start')
@@ -97,7 +97,7 @@
    }
    statusUI()
   }finally{
-   if(seq===revision&&(state.links.length||visible()||offline))timer=setTimeout(()=>poll(),offline?9000:running.length||visible()?2300:5500)
+   if(seq===revision&&(state.links.length||visible()||offline))timer=setTimeout(()=>poll(),offline?60000:running.length?4000:visible()?10000:30000)
   }
  }
  function action(el,label,fn,cls=''){
@@ -135,7 +135,7 @@
  function home(){
   const blank=!state.links.length
   layout('home','<div id="deskPulse"></div>'+
-   '<p class="autoIntro">Keep your schedule in the tool you use. Send updates here to see each desk work, even when other jobs are running.</p>'+
+   '<p class="autoIntro">Keep your schedule in the tool you use. Send short reports here. History expires after 72 hours. Inactive connections expire after 90 days. <a class="dataLink" href="privacy.html">Privacy &amp; data</a></p>'+
    '<div id="autoLinks"></div><div id="newLink"></div><section id="logBook"></section><div id="deviceAccess"></div>')
   if(!office){action($('#newLink'),'Retry',()=>open(desk),'wide');return}
   if(blank)form()
@@ -199,7 +199,7 @@
   const ts=Math.max(found?.updated||0,l.checked||0)
   if(!ts)return 'Waiting for first report'
   if(found?.status==='running')return 'Working · '+clockAt(found.updated)
-  return (ts===l.checked?'Check received':status(found))+' · '+clockAt(ts)
+  return (!found||ts>found.updated?'Check received':status(found))+' · '+clockAt(ts)
  }
  function paint(){
   if(screen==='setup'){

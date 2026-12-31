@@ -9,10 +9,10 @@ async function snapshot(bucket,folder,archived=false,all=false){
 const note={type:'string',minLength:1,maxLength:160}
 const link={type:'object',properties:{title:note,url:{type:'string',maxLength:1200}},required:['title','url'],additionalProperties:false}
 function safeLink(item){
- if(!item||Object.keys(item).some(k=>!['title','url'].includes(k))||!valid(item.title)||typeof item.url!=='string'||item.url.length>1200)return false
+ if(!item||Object.keys(item).some(k=>!['title','url'].includes(k))||!valid(item.title)||!valid(item.url,1200))return false
  try{const u=new URL(item.url);return u.protocol==='https:'&&!u.username&&!u.password}catch{return false}
 }
-const valid=(value,n=160)=>typeof value==='string'&&value.trim().length>0&&value.length<=n
+const valid=(value,n=160)=>typeof value==='string'&&!/(?:ns_[a-f0-9]{64}|\b(?:sk-|ghp_)[\w-]{20,}|\bBearer\s+\S+)/i.test(value)&&value.trim().length>0&&value.length<=n
 import {desks,account,resolve,sameOrigin,scope} from './desk.mjs'
 const tools=[
  {name:'exa_studio_status',description:'Read the latest Exa search activity in Night Shift. Does not run a search.',inputSchema:{type:'object',properties:{},additionalProperties:false},annotations:{readOnlyHint:true}},
@@ -37,7 +37,9 @@ async function read(bucket,key,includeRecent=false){
  }
  return {phase:'idle'}
 }
-export async function research(request,bucket,db){
+const cleanupTool={name:'clean_expired_records',description:'Apply Night Shift’s fixed retention schedule to expired records only. No desk IDs or cutoffs are accepted. Returns no user data.',
+ inputSchema:{type:'object',properties:{},additionalProperties:false},annotations:{readOnlyHint:false,destructiveHint:true,idempotentHint:true,openWorldHint:false}}
+export async function research(request,bucket,db,cleanup){
  const path=new URL(request.url).pathname,external=path==='/desk'
  if(request.headers.has('origin')&&!sameOrigin(request)&&request.method==='POST')return new Response(null,{status:403})
  const user=request.headers.get('oai-authenticated-user-id')
@@ -86,9 +88,14 @@ export async function research(request,bucket,db){
  if(method==='initialize')return ok({protocolVersion:params?.protocolVersion||'2025-06-18',capabilities,serverInfo:{name:'night-shift',title:'Night Shift',version:'1.0.1'}})
  if(method.startsWith('notifications/'))return new Response(null,{status:202})
  if(method==='ping')return ok({})
- if(method==='tools/list')return ok({tools:[...(external?remote:tools),reportingTool(external)]})
+ if(method==='tools/list')return ok({tools:[...(external?remote:tools),reportingTool(external),...(!external&&cleanup?[cleanupTool]:[])]})
  if(method!=='tools/call')return err(-32601,'Unknown method')
  const result=(text,isError=false)=>ok({content:[{type:'text',text}],isError})
+ if(params?.name==='clean_expired_records'){
+  if(external||!user||!cleanup||Object.keys(params.arguments??{}).length)return result('Unavailable.',true)
+  const ok=await cleanup()
+  return result(ok?'Expired record cleanup completed.':'Cleanup needs a retry.',!ok)
+ }
  if(params?.name==='report_automation'){
   const r=await reportRpc(request,db,external,params.arguments),data=await r.json()
   return result(r.ok?(data.duplicate?'Already received.':'Night Shift received '+data.event+'.'):data.error,!r.ok)

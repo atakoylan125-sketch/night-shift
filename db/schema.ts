@@ -11,7 +11,7 @@ export const connectors = sqliteTable('connectors', {
   created: integer('created').notNull(),
   checked: integer('checked'),
   revoked: integer('revoked')
-}, t => [index('owner_links').on(t.owner,t.created)])
+}, t => [index('owner_links').on(t.owner,t.created), index('inactive_links').on(t.checked,t.created)])
 
 export const runs = sqliteTable('runs', {
   id: integer('id').primaryKey({autoIncrement:true}),
@@ -28,5 +28,15 @@ export const runs = sqliteTable('runs', {
 }, t => [
   uniqueIndex('run_identity').on(t.connector,t.external),
   index('recent_updates').on(t.connector,t.updated),
-  index('live_runs').on(t.connector,t.state,t.updated)
+  index('live_runs').on(t.connector,t.state,t.updated),
+  index('expire_runs').on(t.updated)
 ])
+
+// The keys are digests, not raw account identifiers or shift codes.
+export const shortLived = sqliteTable('short_lived', {
+  id: text('id').primaryKey(),
+  payload: text('payload').notNull(),
+  etag: text('etag').notNull(),
+  channel: text('channel'),
+  expires: integer('expires').notNull()
+}, t => [index('expire_short').on(t.expires)])

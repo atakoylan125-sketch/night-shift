@@ -1,7 +1,7 @@
 // The scheduler lives with the caller. Nothing in this module executes a task,
 // fetches a supplied URL, reads a provider account or starts a paid search.
 import {desks, sameOrigin, scope} from './desk.mjs'
-const day = 86400000
+import {day, inactive, historyTTL} from './retention.mjs'
 const json=(value,status=200)=>Response.json(value,{status,headers:{'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'}})
 const fail=(error,status=400)=>json({error},status)
 const keyPattern=/^ns_[a-f0-9]{64}$/
@@ -31,7 +31,7 @@ async function body(req){
  }catch{return null}
 }
 function validText(s,n){
- return typeof s==='string'&&s.trim()&&s.length<=n&&!/[\u0000-\u0008\u000b-\u001f\u007f]|ns_[a-f0-9]{64}/i.test(s)
+ return typeof s==='string'&&s.trim()&&s.length<=n&&!/[\u0000-\u0008\u000b-\u001f\u007f]|ns_[a-f0-9]{64}|\b(?:sk-|ghp_)[\w-]{20,}|\bBearer\s+\S+/i.test(s)
 }
 const safeUrl=s=>{
  try{
@@ -48,11 +48,11 @@ async function manage(req,db){
  const sql=(s,...args)=>db.prepare(s).bind(...args)
  if(req.method==='GET'){
   const [links,runs]=await db.batch([
-   sql('SELECT id,desk,label,created,checked FROM connectors WHERE owner=? AND revoked IS NULL ORDER BY created DESC',owner),
+   sql('SELECT id,desk,label,created,checked FROM connectors WHERE owner=? AND revoked IS NULL AND (created>? OR checked>?) ORDER BY created DESC',owner,now-inactive,now-inactive),
    sql(`SELECT c.id AS link,c.label,c.desk AS agent,r.external AS runId,r.task,r.updated,r.started,r.exa,r.message,r.url,
        CASE WHEN r.state='running' AND r.updated<? THEN 'stale' ELSE r.state END AS status
        FROM runs r JOIN connectors c ON c.id=r.connector
-       WHERE c.owner=? ORDER BY (r.state='running' AND r.updated>=?) DESC,r.updated DESC,r.id DESC LIMIT 100`,now-day,owner,now-day)
+       WHERE c.owner=? AND r.updated>? ORDER BY (r.state='running' AND r.updated>=?) DESC,r.updated DESC,r.id DESC LIMIT 100`,now-day,owner,now-historyTTL,now-day)
   ])
   return json({signedIn:!!who,links:links.results,runs:runs.results,now})
  }
@@ -64,15 +64,15 @@ async function manage(req,db){
   if(!desks.includes(desk)||!validText(label,60)||/[\r\n]/.test(label))return fail('Choose a desk and a name up to 60 characters.')
   const token='ns_'+hex(),newId=crypto.randomUUID()
   const row=await sql(`INSERT INTO connectors(id,owner,desk,label,digest,created)
-   SELECT ?,?,?,?,?,? WHERE (SELECT count(*) FROM connectors WHERE owner=? AND revoked IS NULL)<12
+   SELECT ?,?,?,?,?,? WHERE (SELECT count(*) FROM connectors)<2000 AND (SELECT count(*) FROM connectors WHERE owner=? AND revoked IS NULL)<12
    AND NOT EXISTS(SELECT 1 FROM connectors WHERE owner=? AND revoked IS NULL AND desk=? AND label=? COLLATE NOCASE)
    RETURNING id`,newId,owner,desk,label.trim(),await scope(token),now,owner,owner,desk,label.trim()).first()
-  return row?json({id:newId,token}):fail('Choose a different name for this desk or disconnect a link. Limit 12.',409)
+  return row?json({id:newId,token}):fail('Check the name and 12-link limit. If the studio is full, try later.',409)
  }
  if(!validText(id,36))return fail('Select a connection.')
  if(action==='rotate'){
   const token='ns_'+hex()
-  const row=await sql('UPDATE connectors SET digest=?,checked=NULL WHERE id=? AND owner=? AND revoked IS NULL RETURNING id',await scope(token),id,owner).first()
+  const row=await sql('UPDATE connectors SET digest=?,checked=? WHERE id=? AND owner=? AND revoked IS NULL AND (created>? OR checked>?) RETURNING id',await scope(token),now,id,owner,now-inactive,now-inactive).first()
   return row?json({id,token}):fail('Connection unavailable.',404)
  }
  if(action==='revoke'){
@@ -105,10 +105,11 @@ async function report(db,auth,data){
  const reason=invalid(data)
  if(reason)return fail(reason)
  const now=Date.now(),where=auth.native?'id=? AND owner=?':'digest=?'
- const args=auth.native?[auth.connection,await ownerId(auth.user)]:[await scope(auth.token)]
+ const keys=auth.native?[auth.connection,await ownerId(auth.user)]:[await scope(auth.token)]
  const sql=(s,...v)=>db.prepare(s).bind(...v)
  // Check the credential again in the actual write, including on token rotation.
- const match='SELECT id FROM connectors WHERE revoked IS NULL AND '+where
+ const match='SELECT id FROM connectors WHERE revoked IS NULL AND (created>? OR checked>?) AND '+where
+ const args=[now-inactive,now-inactive,...keys]
  const {event,runId,seq,task,message,url,exa}=data
  if(event==='check'){
   const row=await sql('UPDATE connectors SET checked=? WHERE id IN ('+match+') RETURNING id',now,...args).first()
@@ -124,26 +125,28 @@ async function report(db,auth,data){
   // A result-only webhook is valid. It never synthesizes a running state.
   statements.push(sql(`INSERT INTO runs(connector,external,task,state,message,url,exa,started,updated,seq)
    SELECT id,?,COALESCE(?,label),?,?,?,?,?,?,? FROM connectors
-   WHERE id=? AND id IN (${match}) AND
+   WHERE id=? AND id IN (${match}) AND (SELECT count(*) FROM runs)<12000 AND
    (?=1 OR (SELECT count(*) FROM runs WHERE connector=? AND state='running' AND updated>=?)<6)
    ON CONFLICT(connector,external) DO NOTHING RETURNING id`,
    runId,task?.trim()??null,status,message?.trim()||'',url||'',+!!exa,now,now,seq||0,link.id,...args,+terminal,link.id,now-day))
  }
  if(another||terminal){
   statements.push(sql(`UPDATE runs SET state=?,message=?,url=?,exa=MAX(exa,?),updated=?,seq=COALESCE(?,seq)
-   WHERE connector=? AND external=? AND state='running' AND connector IN (${match})
-   AND (? IS NULL OR seq<?) RETURNING id`,status,message?.trim()||'',url||'',+!!exa,now,seq??null,link.id,runId,...args,seq??null,seq??null))
+   WHERE connector=? AND external=? AND state='running' AND updated>? AND connector IN (${match})
+   AND (? IS NULL OR seq<?) RETURNING id`,status,message?.trim()||'',url||'',+!!exa,now,seq??null,link.id,runId,now-historyTTL,...args,seq??null,seq??null))
  }
- statements.push(sql('SELECT state,seq FROM runs WHERE connector=? AND external=? AND connector IN ('+match+')',link.id,runId,...args))
+ statements.push(sql(`UPDATE connectors SET checked=? WHERE id=? AND id IN (${match})
+   AND EXISTS (SELECT 1 FROM runs WHERE connector=? AND external=? AND updated=?)`,now,link.id,...args,link.id,runId,now))
+ statements.push(sql('SELECT state,seq FROM runs WHERE connector=? AND external=? AND updated>? AND connector IN ('+match+')',link.id,runId,now-historyTTL,...args))
  statements.push(sql(`DELETE FROM runs WHERE connector=? AND id IN (
    SELECT id FROM runs WHERE connector=? AND (state!='running' OR updated<?) ORDER BY updated DESC,id DESC LIMIT -1 OFFSET 50)`,link.id,link.id,now-day))
  const result=await db.batch(statements)
  const row=result.at(-2).results[0]
  if(!row){
   if(!await sql(match,...args).first())return denied()
-  return another?fail('Send start before progress.',409):fail('Six jobs are already active on this connection.',429)
+  return another?fail('Send start before progress.',409):fail('Connection or studio capacity reached. Retry later with a fresh run ID.',429)
  }
- const changed=result.slice(0,-2).some(r=>r.results.length)
+ const changed=result.slice(0,-3).some(r=>r.results.length)
  if(!changed&&row.state!==status)return fail('This run ended. Use a new runId for another execution.',409)
  if(!changed&&terminal===false&&seq&&seq<row.seq)return fail('Out-of-order update.',409)
  return json({ok:true,event,duplicate:!changed})

@@ -116,7 +116,7 @@
    <small class="introHint">${hint}</small>
    <button class="wide" id="linkedJobs">Connect an automation →</button>
    <div class="providerActions"><a id="goChat" target="_blank" rel="noopener noreferrer"></a><button id="goDesk">View desk</button></div>
-   <small>Use the desk to copy a task or paste a reply. Opening a chat won’t sync it.</small>
+   <small>Opening a chat won’t sync it. Research reports expire in 8 hours. <a class="dataLink" href="privacy.html">Privacy &amp; data</a></small>
    <div class="shiftLine pairLine"><span>Live reports</span><strong role="status" id="pairState"></strong><button id="unlink">Disconnect</button></div>
    <button id="watchPair" class="wide">Watch desk</button>
    <details id="liveSteps" ${exaFirst?'open':''}><summary>Set up live research with Exa</summary>
@@ -134,7 +134,7 @@
    <button id="makePair" class="wide primary"></button>
    <small>Wait for “Desk reached” before starting a live task. Only reported activity appears here. Your own usage limits apply.</small></section>
    <div class="serverTest"><button id="testServer">Check Night Shift</button><small id="serverStatus" role="status">Test the server without an account or search.</small></div>
-   <small>Your latest report is stored until replaced. You can reopen it for up to 8 hours.</small></details>
+   <small>Your latest report expires after 8 hours or when replaced.</small></details>
    ${!currentUser?.signedIn&&settings===plugins?'<details><summary>Already have the Night Shift plugin?</summary><small>For the built-in plugin only. Signing in switches away from your temporary desk.</small><a target="_top" href="/signin-with-chatgpt?return_to=%2F%3Fconnect%3D'+name.toLowerCase()+'">Sign in with ChatGPT</a></details>':''}`
   $('#providerLink').href=settings;routeLink($('#goChat'),name);$('#deskUrl').textContent=site+'/desk'
   if(exaFirst){$('#liveSteps').open=true;$('#exaStep').scrollIntoView?.({block:'center'})}
@@ -192,7 +192,7 @@
     ${exaFirst?'<button class="wide" id="backWelcome">Back to all options</button>':'<button class="wide" id="pickExa"><img alt="" width="24" height="24" src="exa-mark.webp"><span>Set up Exa</span><small>Research for your agent</small></button>'}
     <button class="wide" id="pickAutomation">Automations <small>Connect a workflow ↗</small></button>
     <button class="wide" id="exploreGuest">Explore as a guest</button>
-    <small id="privacy">Night Shift only sees reports your agent sends and replies you paste here.</small>
+    <small id="privacy">Only reports sent to this office appear here. <a class="dataLink" href="privacy.html">Privacy &amp; data</a></small>
    </section>`)
   dlg.scrollTop=0
   for(const [i,name] of seats.labels.entries()){
@@ -234,9 +234,9 @@
    desk(names.indexOf(name),exaFirst)
    checkTimer=setInterval(async()=>{
     if(!body.isConnected||!dlg.open)return clearInterval(checkTimer)
-    if(document.hidden||!pairFor(names[active]))return pairState()
+    if(document.hidden||!pairFor(names[active])||pairFor(names[active]).seen)return pairState()
     try{await readUser();pairState()}catch{if(currentTab())$('#pairState').textContent='Could not check desk'}
-   },4500)
+   },8000)
   }catch{
    body.textContent='Live setup is temporarily unavailable. '
    const link=add(body,'a','');link.target='_blank';link.rel='noopener noreferrer';routeLink(link,name)
@@ -273,3 +273,4 @@
  else if(!['replay','notes','live'].some(k=>query.has(k))||query.has('connect'))welcome()
  else readUser().catch(()=>{})
 })()
+window.addEventListener('storage',e=>{if(e.key==='night-erased'&&e.newValue)location.reload()})

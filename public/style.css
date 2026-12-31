@@ -341,3 +341,6 @@ dialog:has(#welcome) #head canvas{width:40px}
  #deskPulse i{display:none}
  #deskPulse div{font-size:12px}
 }
+
+#content .dataLink{display:inline-block;padding:4px 1px;color:var(--mint);font-size:14px;font-weight:650;text-underline-offset:3px}
+#content .dataLink:focus-visible{outline:2px solid currentColor;outline-offset:2px}

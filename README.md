@@ -41,7 +41,7 @@ A workflow can send these JSON bodies as separate requests. Replace the sample I
 {"event":"complete","runId":"review-3101","message":"Three shots need another pass"}
 ```
 
-Send `error` for a failed run. You can add a public HTTPS `url`, an increasing integer `seq` and `exa: true` when the task actually uses Exa. The office keeps up to 50 completed or inactive runs per link and displays up to 100 runs across desks. After 24 hours without an update a running task appears stale. A later update can still arrive.
+Send `error` for a failed run. You can add a public HTTPS `url`, an increasing integer `seq` and `exa: true` when the task actually uses Exa. The office keeps up to 50 completed or inactive runs per link and displays up to 100 runs across desks. After 24 hours without an update a running task appears stale. Reports expire 72 hours after their last update. Inactive links expire after 90 days. Use a new run ID for each execution.
 
 ### Pair a single Exa search
 
@@ -76,9 +76,19 @@ Open [127.0.0.1:4173](http://127.0.0.1:4173/). Stop with Control+C. If the port 
 
 Run `npm run build` and serve the contents of `dist/` with a static host. Relative asset paths support a repository subdirectory. The export includes the room, controls, sound and replay scenes. Your preview uses [the guest adapter](scripts/guest.js). A fork does not grant access to the hosted deployment.
 
-### Host an independent office
+### Manage your data
 
-The [Worker entry point](worker/index.ts) expects an HTML raw import, assets from `public/`, an R2-compatible `BUCKET` and a D1-compatible `DB`. Apply the [SQL migrations](drizzle/) in order to an empty database before enabling automations. The schema in [db/schema.ts](db/schema.ts) uses Drizzle for development. The Worker executes prepared SQL directly. Configure your own domain and hosted links.
+Open [Privacy & data](https://night-shift.atakoylan.chatgpt.site/privacy.html) from Connections, Automations or the controls menu. Shift reports and pairing codes expire after eight hours. Expired records are filtered immediately and purged in batches. You can erase this office and revoke its links or clear just the saved runs of one automation. Deleting records here leaves your external workflow intact.
+
+### Self-host on Workers Free
+
+Use [the free setup instructions](worker/free-setup.mjs) with an existing **Cloudflare Workers Free** account, a free D1 database and the included workers.dev address. Check your account plan before deploying. Stop if asked to enable billing or upgrade. This setup serves static assets separately and uses a scheduled cleanup. It supports guest offices, API webhooks and remote MCP connections without Sites login, R2 or any shared AI API key. Quotas can interrupt live updates. Your agent or search service can still charge for its own usage.
+
+This creates an independent office with an empty database. Reconnect your tools to its URL. Review the generated privacy notice and provide your own contact details. Keep the generated folder out of version control.
+
+### Host with a trusted login gateway
+
+The [Worker entry point](worker/index.ts) expects an HTML raw import, assets from `public/`, a D1-compatible `DB` and an optional `BUCKET` for migrating older desk records. Apply the [SQL migrations](drizzle/) in order to an empty database before enabling automations. The schema in [db/schema.ts](db/schema.ts) uses Drizzle for development. The Worker executes prepared SQL directly. Configure your own domain and hosted links.
 
 Place a trusted identity gateway in front of the Worker. Strip incoming `oai-authenticated-user-id` headers and set them only for verified sessions. Provide sign-in and sign-out routes for signed-in offices. Configure your own rate limits and data retention before exposing the reporting endpoints publicly. Keep all credentials and databases outside the repository.
 
@@ -88,6 +98,7 @@ Place a trusted identity gateway in front of the Worker. Strip incoming `oai-aut
 | `/hooks` | Write-only HTTP updates for one automation link |
 | `/mcp` | Authenticated studio tools, including native automation reports |
 | `/api/automations` | Office-scoped connections and run history |
+| `/api/privacy` | Same-origin deletion for the current office |
 
 ### Published source
 

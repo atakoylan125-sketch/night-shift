@@ -38,7 +38,7 @@ export async function account(r,b,user,folder,temporary=false){
  const code=crypto.randomUUID().replaceAll('-',''),id=await digest(code)
  const issued=Date.now(),until=issued+shift
  if(!await b.put(key,JSON.stringify({id,issued,until}),{onlyIf}))return json({error:'Desk changed. Reload and try again.'},409)
- await b.put(ref(id),JSON.stringify({folder,i}))
+ await b.put(ref(id),JSON.stringify({folder,i,until}))
  if(prev?.id)await b.delete(ref(prev.id))
  return json({code,until})
 }

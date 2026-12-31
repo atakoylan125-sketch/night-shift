@@ -1,7 +1,7 @@
 ;(()=>{
  if(local)return
  let deskName=liveDeskName||'Codex'
- let firstSnapshot=true
+ let firstSnapshot=true,lastActive=Date.now()
  let current=new Map(),lastPhase='',connected=false,polling=false,timeout,expires=0,watch=webWatch,lastWatch=0
  function send(phase,s){
   const source=s.sources?.[0]
@@ -30,7 +30,7 @@
    const seen=current.get(s.run)
    if(seen?.phase===s.phase)continue
    changed=true
-   if(s.archived||(!seen&&s.phase!=='start'&&(initial||s.age>=20000||s.at<boot-2000)))continue
+   if(s.archived||(!seen&&s.phase!=='start'&&(initial||s.age>=40000||s.at<boot-2000)))continue
    if(!seen)send('start',s)
    if(s.phase!=='start')send(s.phase,s)
   }
@@ -58,20 +58,24 @@
    const signal=await r.json()
    connected=signal.phase!=='offline'
    if(signal.phase==='offline'&&window.officeAccount?.signed())await window.officeAccount.ready()
-   if(connected)handle(signal)
+   if(connected){handle(signal);if(signal.phase==='start')lastActive=Date.now()}
    if(watch&&connected&&window.officeAccount?.signed()&&Date.now()-lastWatch>20000){
     lastWatch=Date.now()
     fetch('/api/exa-watch',{method:'POST',headers:{'X-Studio':'watch'}}).catch(()=>{})
    }
   }catch{connected=false}
-  finally{polling=false;paint();statusUI();if(!window.officeAccount||window.officeAccount.available())timeout=setTimeout(poll,connected?(watch?1100:2800):6000)}
+  finally{polling=false;paint();statusUI();if(!window.officeAccount||window.officeAccount.available()){
+   const recent=Date.now()-lastActive<120000
+   const delay=!connected?60000:lastPhase==='start'?3000:watch&&recent?5000:watch?15000:30000
+   timeout=setTimeout(poll,delay)
+  }}
  }
  window.stopOfficeWatch=name=>{
   if(name===deskName)watch=false
   if(!window.officeAccount?.available()){clearTimeout(timeout);connected=false;if(current.size)handle({})}else poll()
   statusUI()
  }
- window.watchOffice=name=>{deskName=name||'Codex';watch=true;poll()}
+ window.watchOffice=name=>{deskName=name||'Codex';watch=true;lastActive=Date.now();poll()}
  window.exaStatusLabel=()=>Date.now()<expires?({start:'Exa · Searching',end:'Exa · Search complete',error:'Exa · Search failed'}[lastPhase]||''):
   !watch?'':window.officeAccount&&!window.officeAccount.available()?'Set up '+deskName+' to watch live':
   window.officeAccount&&!window.officeAccount.signed()&&!window.officeAccount.hasPair(deskName)?'Set up '+deskName+' to watch live':
