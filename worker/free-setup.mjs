@@ -17,8 +17,7 @@ There are no AI API keys, file storage subscriptions or paid domains here.
 The build command itself works offline, makes no purchases and does not
 deploy or change any account. Quotas are shared with other projects. When
 exhausted, live features can stop until the quota resets. Static assets
-are served independently. A new host starts with empty offices. Users must
-pair again and update their webhooks to point to that host. Keep the DB.
+are served independently. A new host starts with empty offices. The desktop edition runs independently.
 Never deploy the Site-specific authenticated endpoint on an untrusted host.
 */
 import {copyFile,mkdir,readFile,readdir,writeFile} from 'node:fs/promises'
@@ -33,7 +32,7 @@ if(!/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(id||'')||
 const out=resolve('night-shift-free')
 await mkdir(out)
 for(const sub of ['worker','public','drizzle'])await mkdir(join(out,sub))
-for(const name of ['free-office','service','desk','automations','retention','research']){
+for(const name of ['free-office','service','desk','retention','research']){
  await copyFile(join(root,'worker',name+'.mjs'),join(out,'worker',name+'.mjs'))
 }
 for(const name of await readdir(join(root,'drizzle'))){
@@ -45,17 +44,17 @@ for(const file of Object.keys(files)){
   await copyFile(join(root,file),join(out,file))
  }
 }
+const {packageOffice}=await import('./package-office.mjs')
+await packageOffice(join(out,'public','Night-Shift.zip'))
 const studio=await readFile(join(root,'worker','studio.html'),'utf8')
 await writeFile(join(out,'public','index.html'),studio)
 const privacy=join(out,'public','privacy.html')
 const policy=(await readFile(privacy,'utf8'))
- .replace(/The original office.*?We use an account identifier from the host or a random browser key/,'This independent office is operated by <a href="mailto:'+contact+'">'+contact+'</a>. We use a random browser key')
- .replace('OpenAI Sites and Cloudflare provide','Cloudflare provides')
+ .replace(/The original office.*?The hosted office uses a signed-in identifier or a temporary browser key/,'This independent office is operated by <a href="mailto:'+contact+'">'+contact+'</a>. This office uses a temporary browser key')
+ .replace('OpenAI Sites and Cloudflare handle','Cloudflare handles')
  .replace('They may process identifiers','It may process identifiers')
  .replace(/or <a href="https:\/\/github.com\/atakoylan125-sketch\/night-shift\/issues[^\n]+?You may also/,'or <a href="mailto:'+contact+'">contact the operator</a>. You may also')
 await writeFile(privacy,policy)
-const account=join(out,'public','account.js')
-await writeFile(account,(await readFile(account,'utf8')).replace('!currentUser?.signedIn&&settings===plugins','false'))
 await writeFile(join(out,'public','_headers'),'/*\n  Referrer-Policy: no-referrer\n  X-Content-Type-Options: nosniff\n')
 await writeFile(join(out,'wrangler.json'),JSON.stringify({
  name:'night-shift',main:'worker/free-office.mjs',compatibility_date:'2026-05-01',

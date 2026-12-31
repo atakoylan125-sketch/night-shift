@@ -185,7 +185,7 @@
   if(dlg.open&&$('#toolShelf'))dlg.close()
  })
  window.toolShelf={open,showReply,note:()=>line&&Date.now()-line.at<10000?line:null}
- $('#myTools').onclick=()=>open()
+ window.showShortcuts=()=>open()
  const query=new URLSearchParams(location.search)
  if(query.has('tools')||local&&query.has('gpt'))open()
 })()

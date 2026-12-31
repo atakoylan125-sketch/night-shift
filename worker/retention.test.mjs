@@ -24,11 +24,10 @@ function setup(){
   return {status:r.status,...json}
  }
  const desk=(token,phase,extra={})=>send('/desk',{jsonrpc:'2.0',id:2,method:'tools/call',params:{name:'report_exa_search',arguments:{code:token,phase,...extra}}})
- const home=(data,key)=>send('/api/automations',data,{'X-Studio':'automations','X-Night-Office':key})
- return {sqlite,DB,send,desk,home}
+ return {sqlite,DB,send,desk}
 }
 test('Expiry physically deletes old records only, including legacy R2 files',async()=>{
- const {sqlite,DB,send,desk,home}=setup()
+ const {sqlite,DB,send,desk}=setup()
  const tab={'X-Studio-Tab':'2'.repeat(64),'X-Studio':'account'}
  const {code}=await send('/api/account?action=issue&desk=Codex',{},tab)
  assert.ok(code)
@@ -37,10 +36,6 @@ test('Expiry physically deletes old records only, including legacy R2 files',asy
  assert.equal((await desk(code,'end',{answer:'Warm.',sources:[{title:'Source',url:origin}]})).result.isError,false)
  assert.equal((await send('/api/exa-status?last=1',null,tab)).answer,'Warm.')
  assert.equal((await send('/api/exa-status?last=1',null,{'X-Studio-Tab':'3'.repeat(64)})).answer,undefined)
- const by='a'.repeat(64)
- const {token,id}=await home({action:'create',label:'A',desk:'Codex'},by)
- const report=(runId)=>send('/hooks',{event:'complete',runId},{'X-Night-Key':token})
- assert.equal((await report('yesterday')).status,200)
  const now=Date.now()
  const removed=[]
  const fake={list:async({prefix})=>({objects:[{key:prefix+'other/file.json',uploaded:0},{key:prefix+'x/search.json',uploaded:now-shift},{key:prefix+'x/watch.json',uploaded:now+shift}]}),delete:async keys=>removed.push(...keys)}
@@ -48,44 +43,20 @@ test('Expiry physically deletes old records only, including legacy R2 files',asy
  assert.deepEqual(removed.sort(),['studio/x/search.json','temporary/x/search.json'])
  assert.equal(sqlite.prepare('SELECT count(*) AS n FROM short_lived').get().n,0)
  assert.equal((await desk(code,'check')).result.isError,true)
- assert.equal((await home(null,by)).runs.length,1)
- sqlite.prepare('UPDATE runs SET updated=?').run(now-4*day)
- assert.equal((await home(null,by)).runs.length,0)
- await sweep(DB,null,now+3*day+1)
- assert.equal(sqlite.prepare('SELECT count(*) AS n FROM runs').get().n,0)
- assert.equal((await report('new')).status,200)
- await home({action:'clear',id},by)
- assert.equal((await report('again')).status,200)
- sqlite.prepare('UPDATE connectors SET created=?,checked=?').run(now-inactive-1,now-day)
- await sweep(DB,null,now)
- assert.equal((await home(null,by)).links.length,1)
- await sweep(DB,null,now+inactive+10000)
- assert.equal((await report('no')).status,401)
- assert.equal(sqlite.prepare('SELECT count(*) AS n FROM connectors').get().n,0)
 })
-test('Private erasure requires same-origin possession and leaves a different office running',async()=>{
- const {DB,sqlite,send,home,desk}=setup()
- const a='b'.repeat(64),b='c'.repeat(64),data={action:'create',label:'Daily',desk:'Devin'}
- const [first,second]=await Promise.all([home(data,a),home(data,b)])
- for(const obj of [first,second])assert.equal((await send('/hooks',{event:'start',runId:'run'},{'X-Night-Key':obj.token})).status,200)
- const h={'X-Studio':'erase-office','X-Office-Scope':'guest','X-Night-Office':a,'X-Studio-Tab':'d'.repeat(64)}
- const {code}=await send('/api/account?action=issue&desk=Devin',{},{...h,'X-Studio':'account'})
+test('Private erasure requires same-origin possession and leaves another desk untouched',async()=>{
+ const {sqlite,send,desk}=setup()
+ const h={'X-Studio':'erase-office','X-Office-Scope':'guest','X-Studio-Tab':'d'.repeat(64)}
+ const issue=k=>send('/api/account?action=issue&desk=Devin',{},{...h,'X-Studio-Tab':k,'X-Studio':'account'})
+ const {code}=await issue(h['X-Studio-Tab']),other=await issue('b'.repeat(64))
  assert.equal((await desk(code,'start',{question:'test'})).result.isError,false)
  assert.equal((await send('/api/privacy',{},{})).status,403)
  assert.equal((await send('/api/privacy',{},{...h,origin:'https://other.invalid'})).status,403)
  assert.equal((await send('/api/privacy',{},{...h,'oai-authenticated-user-id':'person'})).status,409)
  assert.equal((await send('/api/privacy',{},h)).deleted,true)
  assert.equal((await desk(code,'check')).result.isError,true)
- assert.equal((await home(null,a)).links.length,0)
- assert.equal((await home(null,b)).runs.length,1)
- assert.equal(sqlite.prepare('SELECT count(*) AS n FROM runs').get().n,1)
- assert.equal(sqlite.prepare('SELECT count(*) AS n FROM short_lived').get().n,0)
- assert.equal((await send('/hooks',{event:'check'},{'X-Night-Key':first.token})).status,401)
- const signed={'oai-authenticated-user-id':'member','X-Studio':'automations'}
- const live=await send('/api/automations',data,signed)
- assert.ok(live.id)
- assert.equal((await send('/api/privacy',{},{...signed,'X-Studio':'erase-office','X-Office-Scope':await scope('member')})).deleted,true)
- assert.equal((await send('/api/automations',null,signed)).links.length,0)
+ assert.equal((await desk(other.code,'check')).result.isError,false)
+ assert.equal(sqlite.prepare('SELECT count(*) AS n FROM short_lived').get().n,2)
 })
 test('Conditional writes never revive expired data and a new shift can reuse the desk',async()=>{
  const {DB,sqlite}=setup(),store=shortStore(DB)
@@ -114,19 +85,25 @@ test('Burst circuit recovers and never locks out user erasure',()=>{
  assert.equal(busy(req,'/api/privacy',now),false)
  assert.equal(busy(req,'/api/account',now+10000),false)
 })
-test('Independent free copies support guest workflows and reject forwarded account identity',async()=>{
+test('Retired endpoints no longer accept links or events, including signed MCP',async()=>{
+ const {DB,send}=setup()
+ for(const path of ['/hooks','/api/automations','/api/start','/desk-api/run']){
+  for(const method of ['POST','GET'])assert.equal((await service(new Request(origin+path,{method}),{DB})).status,404)
+ }
+ for(const path of ['/mcp','/desk']){
+  const h={'oai-authenticated-user-id':'member'}
+  const r=await send(path,{jsonrpc:'2.0',id:1,method:'tools/list'},h)
+  assert.ok(r.result.tools.every(t=>!t.name.includes('automation')))
+  const x=await send(path,{jsonrpc:'2.0',id:1,method:'tools/call',params:{name:'report_automation',arguments:{event:'start'}}},h)
+  assert.equal(x.result.isError,true)
+ }
+})
+test('Independent copies reject forwarded account identity',async()=>{
  const {default:free}=await import('./free-office.mjs')
- const {DB,sqlite}=setup()
- const asVisitor=async(path,body,headers={})=>free.fetch(new Request(origin+path,{method:body?'POST':'GET',headers:{'oai-authenticated-user-id':'untrusted',origin,...headers},body:body?JSON.stringify(body):undefined}),{DB})
- const user=await (await asVisitor('/api/account')).json()
- assert.equal(user.signedIn,false)
- assert.equal((await asVisitor('/mcp',{})).status,404)
- const h={'X-Studio':'automations','X-Night-Office':'e'.repeat(64)}
- const link=await (await asVisitor('/api/automations',{action:'create',label:'Daily',desk:'Codex'},h)).json()
- assert.ok(link.token)
- assert.equal((await asVisitor('/hooks',{event:'complete',runId:'daily'},{'X-Night-Key':link.token})).status,200)
- assert.equal((await (await asVisitor('/api/automations',null,h)).json()).runs.length,1)
- sqlite.exec('UPDATE runs SET updated=1')
+ const {DB}=setup()
+ const req=path=>free.fetch(new Request(origin+path,{headers:{'oai-authenticated-user-id':'untrusted'}}),{DB})
+ assert.equal((await (await req('/api/account')).json()).signedIn,false)
+ assert.equal((await req('/mcp')).status,404)
+ assert.equal((await req('/hooks')).status,404)
  await free.scheduled({},{DB})
- assert.equal(sqlite.prepare('SELECT COUNT(*) AS n FROM runs').get().n,0)
 })

@@ -1,8 +1,8 @@
 ;(()=>{
  if(local)return
- let deskName=liveDeskName||'Codex'
+ let deskName=chosen||'Codex'
  let firstSnapshot=true,lastActive=Date.now()
- let current=new Map(),lastPhase='',connected=false,polling=false,timeout,expires=0,watch=webWatch,lastWatch=0
+ let current=new Map(),lastPhase='',connected=false,polling=false,timeout,expires=0,watch=false,lastWatch=0
  function send(phase,s){
   const source=s.sources?.[0]
   const finding=phase==='end'&&source?{...source,verified:true,answer:s.answer}:undefined
@@ -41,7 +41,7 @@
   const lead=rows.find(s=>s.phase==='start')||rows[0]
   lastPhase=lead?.phase||''
   expires=lead&&!lead.archived?Date.now()+(lastPhase==='start'?Math.max(1000,28800000-lead.age):22500):0
-  if(dlg.open&&$('#jobs'))refresh()
+  window.refreshReports?.()
   statusUI()
  }
  async function poll(){
@@ -82,11 +82,8 @@
   !connected?'Connecting to the studio…':lastPhase==='end'&&window.studioFinding?.agent===deskName?deskName+' · View research':lastPhase==='error'&&window.studioFinding?.agent===deskName?'Exa · Search failed':
   window.officeAccount?.hasPair(deskName)&&!window.officeAccount?.checked(deskName)?deskName+' · Waiting for agent':deskName+' · Waiting for Exa'
  document.addEventListener('visibilitychange',poll)
- if(window.officeAccount)beacon.onclick=()=>{
-  if(window.nightRuns?.label())return window.nightRuns.open()
-  const target=exaRack.pose.requester||(watch?deskName:window.studioFinding?.agent)||deskName
-  if(window.officeAccount.signed()||window.officeAccount.hasPair(target))board(target)
-  else window.officeAccount.open(target)
- }
- poll()
+ // No background polling on guest or local desks. A signed-in visitor
+ // can still see an Exa report from a previously connected native plugin.
+ if(window.officeAccount?.available())poll()
+ window.resumeReports=poll
 })()

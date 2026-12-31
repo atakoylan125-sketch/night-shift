@@ -20,7 +20,7 @@ assert.equal((await call('alice',grant+'Devin',{},'https://evil.invalid')).statu
 assert.equal((await api(null)).signedIn,false)
 assert.notEqual((await api('alice')).scope,(await api('bob')).scope)
 assert.equal((await result('invalid','check')).isError,true)
-assert.equal((await api(null,'/desk',{jsonrpc:'2.0',id:2,method:'tools/list'})).result.tools.length,2)
+assert.equal((await api(null,'/desk',{jsonrpc:'2.0',id:2,method:'tools/list'})).result.tools.length,1)
 for(const name of ['Devin','Claude Code','Codex','ChatGPT']){
  const {code}=await api('alice',grant+encodeURIComponent(name),{})
  assert.ok(code)

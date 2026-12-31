@@ -237,7 +237,7 @@ if(['desk','masa'].includes(new URLSearchParams(location.search).get('view')))de
 onkeydown=e=>{if(dlg.open||e.target.matches?.('input,textarea'))return;let k=e.key.toLowerCase()
  if(callerView&&!e.ctrlKey&&!e.metaKey&&!e.altKey){
   if(k==='escape'){e.preventDefault();endChoice();return}
-  if(['1','2','3'].includes(k)){e.preventDefault();replayWith(team[Number(k)-1].name);return}
+  if(['1','2','3'].includes(k)){e.preventDefault();deskAction(team[Number(k)-1].name);return}
  }
  if(['a','s','d','w','arrowup','arrowdown','arrowleft','arrowright'].includes(k)){e.preventDefault();keys[k]=true}if(k==='r'&&!e.ctrlKey&&!e.metaKey&&!e.altKey)shelfView();if(k==='e'&&!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey)chooseCaller();if(k==='escape')$('#home').click();if(k==='m'&&!e.ctrlKey&&!e.metaKey&&!e.altKey)deskView()}
 onkeyup=e=>delete keys[e.key.toLowerCase()]
@@ -311,6 +311,6 @@ function action(k){
 for(let [key,label] of Object.entries({work:'Work',coffee:'Coffee',cat:'Panter',bed:'Rest',agents:'Agents'})){
  let b=document.createElement('button');b.innerHTML='<canvas></canvas>'+label;icon(b.firstChild,key);b.id='btn-'+key;b.onclick=()=>action(key);$('nav').append(b)
 }
-$('#help').onclick=()=>panel('Studio controls','brand','<p>Click the floor to walk, or use WASD or the arrow keys. Pick Coffee, then Work to take your mug back to your desk.</p><p>Drag to rotate. Zoom with the wheel or the + and − buttons. Hold Shift and drag to pan, or drag with one finger when zoomed in.</p><p>Press M for your desk or R for the bookshelf. Click Exa or press E, then tap a robot or its name to replay a film research question. You can also press 1, 2 or 3. Tap Exa again or press Esc to cancel. Replays use a saved source and never run a new search.</p><p>Click the iPad to mirror an X tab without sound. Press Esc or the home button to reset the camera. Use the weather button to cycle through snow, rain and clear skies. Open the music menu to pause, skip or change the volume.</p><p>Select ChatGPT, Codex, Claude Code or Devin in Connections to draft a task or preview an animation. Drafts stay in this browser.</p><a class="dataLink" href="privacy.html">Privacy &amp; data</a>')
+$('#help').onclick=()=>{panel('Studio controls','brand','<p>Click the floor to walk, or use WASD or the arrow keys. Pick Coffee, then Work to take your mug back to your desk.</p><p>Drag to rotate. Zoom with the wheel or the + and − buttons. Hold Shift and drag to pan, or drag with one finger when zoomed in.</p><p>Press M for your desk or R for the bookshelf. Click a robot to give it a task. Select Exa or press E to look up sources. Open Connect to use your own agents.</p><p>Click the iPad to mirror an X tab without sound. Press Esc or the home button to reset the camera. Use the weather button to cycle through snow, rain and clear skies. Open the music menu to pause, skip or change the volume.</p><p><button id="shortcuts">My shortcuts</button> <button id="savedScene">Replay a saved scene</button></p><a class="dataLink" href="privacy.html">Privacy &amp; data</a>');$('#shortcuts').onclick=()=>window.showShortcuts();$('#savedScene').onclick=()=>replayWith(chosen)}
 setInterval(()=>{tick();for(let k of ['work','coffee','bed'])$('#btn-'+k).classList.toggle('on',ata.mode===k);$('#btn-bed').lastChild.nodeValue=ata.mode==='bed'?'Wake up':'Rest'},400)
 

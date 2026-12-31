@@ -33,7 +33,7 @@ export function preview() {
         return reply(200, 'application/json', JSON.stringify(path === '/api/account' ? {signedIn:false} : {phase:'offline'}))
       }
       if (path === '/signin-with-chatgpt') {
-        res.writeHead(302, {Location: hosted + '?connect=1'})
+        res.writeHead(302, {Location: hosted + '?task=1'})
         return res.end()
       }
       const file = path === '/' ? 'index.html' : path.slice(1)
@@ -51,8 +51,8 @@ export function preview() {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const port = Number(process.env.PORT || 4173)
-  if (!Number.isInteger(port) || port < 1 || port > 65535 || port === 48763) {
-    throw Error('Select a port from 1 to 65535 other than the companion port 48763.')
+  if (!Number.isInteger(port) || port < 1 || port > 65535 || [48763,48764].includes(port)) {
+    throw Error('Select a port from 1 to 65535 other than companion ports 48763 and 48764.')
   }
   preview().listen(port, '127.0.0.1', () => {
     console.log('Night Shift · Guest preview at http://127.0.0.1:' + port + '/')

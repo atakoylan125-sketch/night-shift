@@ -1,4 +1,3 @@
-import {reportRpc, reportingTool} from './automations.mjs'
 const activeWindow=8*3600000
 const channel=(folder,desk)=>folder+(desk==='Codex'?'search.json':'search-'+desks.indexOf(desk)+'.json')
 async function snapshot(bucket,folder,archived=false,all=false){
@@ -88,17 +87,13 @@ export async function research(request,bucket,db,cleanup){
  if(method==='initialize')return ok({protocolVersion:params?.protocolVersion||'2025-06-18',capabilities,serverInfo:{name:'night-shift',title:'Night Shift',version:'1.0.1'}})
  if(method.startsWith('notifications/'))return new Response(null,{status:202})
  if(method==='ping')return ok({})
- if(method==='tools/list')return ok({tools:[...(external?remote:tools),reportingTool(external),...(!external&&cleanup?[cleanupTool]:[])]})
+ if(method==='tools/list')return ok({tools:[...(external?remote:tools),...(!external&&cleanup?[cleanupTool]:[])]})
  if(method!=='tools/call')return err(-32601,'Unknown method')
  const result=(text,isError=false)=>ok({content:[{type:'text',text}],isError})
  if(params?.name==='clean_expired_records'){
   if(external||!user||!cleanup||Object.keys(params.arguments??{}).length)return result('Unavailable.',true)
   const ok=await cleanup()
   return result(ok?'Expired record cleanup completed.':'Cleanup needs a retry.',!ok)
- }
- if(params?.name==='report_automation'){
-  const r=await reportRpc(request,db,external,params.arguments),data=await r.json()
-  return result(r.ok?(data.duplicate?'Already received.':'Night Shift received '+data.event+'.'):data.error,!r.ok)
  }
  if(!bucket)return result('Studio storage unavailable.',true)
  let grant

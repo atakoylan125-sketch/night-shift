@@ -236,13 +236,13 @@ const exaRack=(()=>{
    if(i<0&&point>.35)link(hand,local(-2.43+sin(t*3)*.55,10.16,-.23+dist),1.18,'ffffff')
   }
  }
- function label(){return flow.active?(p.preview?'Replaying the interview':'Exa · Research specialist'):callerView?'Cancel (E)':'Exa · Replay a search (E)'}
+ function label(){return flow.active?(p.preview?'Replaying the interview':'Exa · Research specialist'):'Exa · Search the web (E)'}
  function pinLabel(){
   const [x,y]=project(-101,1,frontZ(67))
   button.style.left=max(38,x*innerWidth/W)+'px'
   button.style.top=(y*canvas.clientHeight/H+3)+'px'
   button.hidden=x<0||x>W||y<0||y>H*.85
-  button.disabled=flow.active
+  button.disabled=false
   button.title=label();button.setAttribute('aria-label',label())
   button.classList.toggle('in-use',flow.active)
  }

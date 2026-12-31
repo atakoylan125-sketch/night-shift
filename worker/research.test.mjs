@@ -17,7 +17,7 @@ const send=async(method,name,args,auth=true)=>{
 }
 const read=async()=>await (await research(new Request('https://example.invalid/api/exa-status',{headers:{'oai-authenticated-user-id':'demo'}}),bucket)).json()
 assert.equal((await send('initialize')).serverInfo.title,'Night Shift')
-assert.equal((await send('tools/list')).tools.length,3)
+assert.equal((await send('tools/list')).tools.length,2)
 assert.equal((await send('server/discover')).supportedVersions[0],'2026-07-28')
 const act=(phase,auth=true)=>send('tools/call','signal_exa_search',{phase},auth)
 assert.equal((await act('start',false)).isError,true)

@@ -4,6 +4,7 @@
  const device=get('localStorage','night-office-v1'),tab=get('sessionStorage','night-shift-tab-v1')
  const headers=tab?{'X-Studio-Tab':tab}:{}
  async function identity(){
+  if(location.origin==='http://127.0.0.1:48764')return {signedIn:false}
   const response=await fetch('./api/account',{headers,cache:'no-store',signal:AbortSignal.timeout(10000)})
   if(!response.ok)throw Error()
   const user=await response.json()
@@ -19,7 +20,7 @@
   button.textContent=remote?'Delete office data':'Clear this browser’s preferences'
   button.hidden=false
   button.onclick=async()=>{
-   if(!confirm(remote?'Permanently erase '+label+', including active reports and automation connections? To receive reports again, reconnect your tools.':'Clear this office’s preferences and shortcuts from this browser?'))return
+   if(!confirm(remote?'Permanently erase '+label+', including older reports?':'Clear this office’s preferences and shortcuts from this browser?'))return
    button.disabled=true
    try{
     const check=await identity()
@@ -28,14 +29,14 @@
      const res=await fetch('./api/privacy',{method:'POST',headers:{...headers,'X-Studio':'erase-office','X-Office-Scope':user.scope||'guest',...(!user.signedIn&&device?{'X-Night-Office':device}:{})},signal:AbortSignal.timeout(20000)})
      if(!res.ok||!(await res.json()).deleted)throw Error()
     }
-    const keys=['night-shift-city-v1','gece-fm','gece-desk-lines-v1','gece-coffee-lines-v2','nightshift-tools-v1:'+id,'nightshift-gpt-v1:'+id]
+    const keys=['night-agent','night-local','night-companion','night-usage-Codex','night-usage-Devin','night-usage-Claude Code','night-shift-city-v1','gece-fm','gece-desk-lines-v1','gece-coffee-lines-v2','nightshift-tools-v1:'+id,'nightshift-gpt-v1:'+id]
     if(user.signedIn)keys.push('desk-'+id)
     else keys.push('night-office-v1','night-shift-tab-v1')
     for(const key of keys)for(const type of ['localStorage','sessionStorage'])window[type].removeItem(key)
     localStorage.setItem('night-erased',String(Date.now()))
     localStorage.removeItem('night-erased')
     button.hidden=true
-    status.textContent=remote?'Office data deleted. Your external workflows still run in their own services.':'Preferences cleared.'
+    status.textContent=remote?'Office data deleted.':'Preferences cleared.'
    }catch{
     button.disabled=false
     status.textContent='Deletion could not be confirmed. Reload this page and try again.'
