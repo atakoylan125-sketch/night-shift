@@ -1,13 +1,15 @@
 <!doctype html>
 <html lang="en">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#131326"><title>Night Shift</title>
-<link rel="stylesheet" href="style.css?v=21"></head>
+<link rel="stylesheet" href="style.css?v=shift25"></head>
 <body>
 <canvas id="world" aria-label="3D studio. Click the floor or use the arrow keys to walk. Drag to rotate the camera."></canvas>
 <header>
 <div id="brand"><canvas data-pic="brand"></canvas><div><h1>Night Shift</h1><span><b></b><button id="city">Set city</button></span></div></div>
 <div id="tools">
-<button id="account" title="My office · Agent connections" aria-label="My office and connections"><svg viewBox="0 0 24 24"><path d="M4 10 12 3l8 7v10H4zM10 20v-7h4v7"/></svg><span>Sign in</span></button>
+<button id="myTools" aria-label="My tools" aria-haspopup="dialog" title="My tools"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM17.5 14v7M14 17.5h7"/></svg><span>My tools</span></button>
+<button id="autoHub" title="Automations" aria-label="Automations" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6a8.5 8.5 0 0 1 14 5M18 18a8.5 8.5 0 0 1-14-5M6 2v4h4M18 22v-4h-4M11 9l4 3-4 3Z"/></svg><span>Automations</span></button>
+<button id="account" title="My office · Agent connections" aria-label="Agent connections"><svg viewBox="0 0 24 24"><path d="M4 10 12 3l8 7v10H4zM10 20v-7h4v7"/></svg><span>Connections</span></button>
 <div id="clock"><canvas data-pic="moon"></canvas><time></time></div>
 <button id="music" aria-controls="radio" aria-expanded="false" title="Lo-fi radio" aria-label="Lo-fi radio"><svg viewBox="0 0 24 24"><path d="M9 17V6l11-3v12M9 10l11-3M9 17a3 2.6 0 1 0-6 0 3 2.6 0 1 0 6 0M20 15a3 2.6 0 1 0-6 0 3 2.6 0 1 0 6 0"/></svg></button>
 <button id="rain" title="Snow · Switch to rain" aria-label="Snow · Switch to rain" aria-pressed="true"></button>
@@ -27,6 +29,6 @@
 <div class="views"><button id="minus" title="Zoom out" aria-label="Zoom out">−</button><button id="home" title="Reset camera" aria-label="Reset camera"></button><button id="plus" title="Zoom in" aria-label="Zoom in">+</button></div>
 </footer>
 <button class="tag" id="exa" aria-label="Exa · Replay a search"><img alt="" width="16" height="16" src="exa-mark.webp">Exa</button>
-<button class="tag" id="Codex">Codex</button><button class="tag" id="ClaudeCode">Claude Code</button><button class="tag" id="Devin">Devin</button><dialog><div id="head"><canvas></canvas><h2></h2><button id="close" aria-label="Close">×</button></div><div id="content"></div></dialog>
-<script src="icons.js?v=6"></script><script src="room.js?v=22"></script><script src="winter.js?v=15"></script><script src="tablet.js?v=14"></script><script src="app.js?v=28"></script>
-<script src="exa-scene.js?v=10"></script><script src="exa.js?v=12"></script><script src="agents.js?v=20"></script><script src="radio.js?v=2"></script><script src="account.js?v=2"></script><script src="signals.js?v=8"></script><script src="place.js?v=1"></script></body></html>
+<button class="tag" id="Codex">Codex</button><button class="tag" id="ClaudeCode">Claude Code</button><button class="tag" id="Devin">Devin</button><dialog aria-labelledby="panelTitle"><div id="head"><canvas></canvas><h2 id="panelTitle"></h2><button id="close" aria-label="Close">×</button></div><div id="content"></div></dialog>
+<script src="icons.js?v=6"></script><script src="room.js?v=22"></script><script src="winter.js?v=15"></script><script src="tablet.js?v=14"></script><script src="app.js?v=shift24"></script>
+<script src="exa-scene.js?v=shift24"></script><script src="exa.js?v=shift24"></script><script src="seat-picker.js?v=25"></script><script src="agents.js?v=shift25"></script><script src="radio.js?v=2"></script><script src="account.js?v=shift25"></script><script src="signals.js?v=shift24"></script><script src="place.js?v=1"></script><script src="tools.js?v=shift24"></script><script src="automations.js?v=shift25"></script></body></html>

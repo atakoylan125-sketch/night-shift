@@ -1,5 +1,7 @@
 import {research} from './research.mjs'
 import assert from 'node:assert/strict'
+let tick=Date.now()
+Date.now=()=>++tick
 const env=new Map()
 const bucket={
  get:async k=>env.get(k),delete:async k=>env.delete(k),
@@ -18,8 +20,8 @@ assert.equal((await call('alice',grant+'Devin',{},'https://evil.invalid')).statu
 assert.equal((await api(null)).signedIn,false)
 assert.notEqual((await api('alice')).scope,(await api('bob')).scope)
 assert.equal((await result('invalid','check')).isError,true)
-assert.equal((await api(null,'/desk',{jsonrpc:'2.0',id:2,method:'tools/list'})).result.tools.length,1)
-for(const name of ['Devin','Claude Code','Codex']){
+assert.equal((await api(null,'/desk',{jsonrpc:'2.0',id:2,method:'tools/list'})).result.tools.length,2)
+for(const name of ['Devin','Claude Code','Codex','ChatGPT']){
  const {code}=await api('alice',grant+encodeURIComponent(name),{})
  assert.ok(code)
  assert.equal((await result(code,'check')).isError,false)
@@ -41,4 +43,4 @@ const now=Date.now
 Date.now=()=>now()+3600000*9
 assert.equal((await result(code,'check')).isError,true)
 Date.now=now
-console.log('Guest, account boundaries, MCP, three desk permissions, revocation, expiry and cross-origin tests passed.')
+console.log('Guest, account boundaries, MCP, four desk permissions, revocation, expiry and cross-origin tests passed.')

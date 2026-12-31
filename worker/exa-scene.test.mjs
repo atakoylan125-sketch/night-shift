@@ -103,3 +103,30 @@ for(let i=0;i<950;i++){
 }
 assert.deepEqual([...visited],agents)
 console.log('Caller identity, destination, clearances, return and mixed agent queue passed.')
+const parallel=make(24)
+for(const requester of agents)parallel.receive({tool:'exa',run:requester,requester,phase:'start',monitored:true},0)
+for(const requester of agents.slice(1))parallel.receive({tool:'exa',run:requester,phase:'end'},5)
+const delivered=new Set()
+for(let n=0;n<=1550;n++){
+ const p=parallel.sample(n/10)
+ if(p.lean>.9)delivered.add(p.requester)
+}
+assert.deepEqual([...delivered],agents.slice(1))
+assert.equal(parallel.sample(156).outcome,null)
+assert.equal(parallel.sample(156).requester,agents[0])
+parallel.receive({tool:'exa',phase:'end',run:agents[0]},157)
+for(let n=1570;n<=1950;n++){
+ const p=parallel.sample(n/10)
+ if(p.lean>.9)delivered.add(p.requester)
+}
+assert.equal(delivered.size,3)
+assert.equal(parallel.active,false)
+console.log('Finished results can fly to both other desks while a slow search stays alive.')
+
+const chat=make(24)
+chat.preview(0,finding,'ChatGPT')
+const samples=Array.from({length:30*24},(_,i)=>chat.sample(i/24))
+assert.ok(samples.some(p=>p.speaker==='ChatGPT'))
+assert.ok(samples.filter(p=>p.active).every(p=>p.requester==='ChatGPT'))
+assert.ok(samples.some(p=>p.point>.9&&p.x===-78.8))
+assert.equal(samples.at(-1).active,false)

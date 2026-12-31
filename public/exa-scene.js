@@ -5,6 +5,7 @@ function exaScene(offset=0){
  let job=null,serial=0
  const home={x:-99,z:55.5+offset},aisle={x:-88.5,z:56.5+offset}
  const stops={
+  ChatGPT:{x:-78.8,z:61.55+offset,travel:0},
   Codex:{x:-78.8,z:61.55+offset,travel:0},
   'Claude Code':{x:-40.5,z:65.6+offset,travel:1.65},
   Devin:{x:-10.5,z:65.6+offset,travel:2.45}
@@ -22,10 +23,18 @@ function exaScene(offset=0){
    const id=e.run||'local-'+(++serial)
    if(job?.id===id||queue.some(j=>j.id===id))return
    const requester=Object.hasOwn(stops,e.requester)?e.requester:'Codex'
-   const next={id,requester,query:typeof e.query==='string'?e.query.slice(0,125):'',preview:!!e.preview,start:t,deadline:t+120}
+   const next={id,requester,query:typeof e.query==='string'?e.query.slice(0,125):'',preview:!!e.preview,start:t,deadline:t+(e.monitored?86400:120)}
    if(job?.preview&&!next.preview)job=next
    else if(job)queue.push(next)
    else job=next
+  }else if(e.phase==='cancel'){
+   if(job?.id===e.run){
+    job=queue.shift()||null
+    if(job)job.start=t
+   }else{
+    const idx=queue.findIndex(q=>q.id===e.run)
+    if(idx!==-1)queue.splice(idx,1)
+   }
   }else if(e.phase==='end'||e.phase==='error'){
    const j=e.run?[job,...queue].find(q=>q?.id===e.run):queue.at(-1)||job
    if(j)result(j,e)
@@ -37,6 +46,17 @@ function exaScene(offset=0){
   result(job,{phase:'end',finding})
  }
  function sample(t){
+  // A slow search can stay open while another desk has a result to deliver.
+  // Switch only at the identical open-book pose, never in mid-flight.
+  if(job&&!job.outcome&&t-job.start>=7.75){
+   const ready=queue.findIndex(q=>q.outcome)
+   if(ready!==-1){
+    const waiting=job
+    job=queue.splice(ready,1)[0]
+    job.start=t-7.76
+    queue.unshift(waiting)
+   }
+  }
   const j=job
   const age=j?t-j.start:0
   if(j&&!j.outcome&&t>=j.deadline)j.outcome='error'

@@ -1,5 +1,7 @@
 // The research specialist, two physical books and one persistent reading nook.
 const exaRack=(()=>{
+ // Measure deliveries in real seconds, independently of the capped room physics step.
+ const now=()=>performance.now()/1000
  const flow=exaScene(frontExtension),button=$('#exa')
  const source={verified:true,title:'The Big Interview · Page 19',url:'https://danratherjournalist.org/sites/default/files/documents/2015%20325%20Quentin%20Tarantino%2011%2024.pdf#page=19'}
  const blue='1b20ec',edge='454bff',navy='101958',glove='fffbef'
@@ -8,13 +10,13 @@ const exaRack=(()=>{
  logo.onload=()=>{mark=filmTexture(200,200,g=>g.drawImage(logo,0,0,200,200));smallMark=filmTexture(15,15,g=>g.drawImage(logo,0,0,15,15))}
  logo.src='exa-mark.webp'
  const references={
-  Codex:source,
+  Codex:source, ChatGPT:source,
   'Claude Code':{verified:true,title:'AP · Christopher Nolan on Dunkirk',url:'https://apnews.com/movies-general-news-f6d116000c6b4f26ade6a09771dbfdac',question:'What’s ticking in Nolan’s Dunkirk score?',answer:'Nolan recorded his own watch for Zimmer.'},
   Devin:{verified:true,title:'British Cinematographer · Gone Girl',url:'https://britishcinematographer.co.uk/jeff-cronenweth-asc-gone-girl%E2%80%A8/',question:'How did Fincher light the mall in Gone Girl?',answer:'Flashlights and hidden tungsten bulbs.'}
  }
- function toggle(requester,note){flow.preview(time,note||references[requester]||source,requester)}
+ function toggle(requester,note){flow.preview(now(),note||references[requester]||source,requester)}
  button.onclick=()=>chooseCaller()
- document.addEventListener('gece:tool',e=>flow.receive(e.detail,time))
+ document.addEventListener('gece:tool',e=>flow.receive(e.detail,now()))
  function shelf(){
   // The archive and its narrow annex span the same front and back edges as the desks.
   group(-103,frontZ(34.5),PI/2)
@@ -244,6 +246,6 @@ const exaRack=(()=>{
   button.title=label();button.setAttribute('aria-label',label())
   button.classList.toggle('in-use',flow.active)
  }
- return {shelf,references,tick(t){p=flow.sample(t)},render,toggle,pinLabel,label,
+ return {shelf,references,tick(){p=flow.sample(now())},render,toggle,pinLabel,label,
   get pose(){return p},get crown(){return top},get active(){return flow.active}}
 })()

@@ -1,8 +1,22 @@
 // In the hosted studio, briefs stay on this device. Only the local companion can dispatch them.
 const local=location.hostname==='127.0.0.1'&&location.port==='48763',names=team.map(p=>p.name)
-const agentButton=name=>document.getElementById(name.replaceAll(' ',''))
-const agentByName=name=>team.find(p=>p.name===name)
-let chosen='Codex',health={},jobs=[],lastGood=0,storeData={rules:'',drafts:[],Codex:'','Claude Code':'',Devin:''},pending=false
+// Four independent web desks, three physical seats. The first monitor follows
+// the selected OpenAI desk. Drafts, reports and pairing codes stay separate.
+if(!local)names.push('ChatGPT')
+const firstSeat=name=>name==='ChatGPT'||name==='Codex'
+const agentButton=name=>document.getElementById(firstSeat(name)?'Codex':name.replaceAll(' ',''))
+const agentByName=name=>firstSeat(name)?codex:team.find(p=>p.name===name)
+function showSeat(name){
+ if(local||!firstSeat(name)||codex.name===name)return
+ codex.name=name
+ const tag=agentButton(name)
+ tag.textContent=name
+ tag.setAttribute('aria-label',callerView?'Replay a search with '+name:name)
+ tag.classList.toggle('chat-seat',name==='ChatGPT')
+ codex.color=name==='ChatGPT'?'a8ccff':'8ee7dd'
+ codex.led=name==='ChatGPT'?'91bcff':'70ffd9'
+}
+let chosen='Codex',health={},jobs=[],lastGood=0,storeData={rules:'',drafts:[],ChatGPT:'',Codex:'','Claude Code':'',Devin:''},pending=false
 let storeKey=''
 function loadBriefs(key){
  storeKey=key
@@ -27,17 +41,19 @@ function ingest(data){
  }
 }
 function newestLine(){
+ const note=window.nightRuns?.line()||window.toolShelf?.note()
+ if(note)return note
  if(!live())return
  return [...liveLines.values()].filter(r=>Date.now()-r.at<12500).sort((a,b)=>b.at-a.at)[0]
 }
-const statusText={draft:'Draft',starting:'Connecting',running:'Working',done:'Complete',failed:'Failed',wait:'Waiting for a reply',interrupted:'Interrupted',unknown:'Status unavailable',paused:'Paused',stopped:'Stopped'}
+const statusText={stale:'No recent update',draft:'Draft',starting:'Connecting',running:'Working',done:'Complete',failed:'Failed',wait:'Waiting for a reply',interrupted:'Interrupted',unknown:'Status unavailable',paused:'Paused',stopped:'Stopped'}
 const activeJob=name=>jobs.find(j=>j.agent===name&&['starting','running'].includes(j.status))
 const live=()=>local&&Date.now()-lastGood<6500
 // This read-only status channel never enters dispatch() or the job archive.
 const previews=new Map()
 let lastReplyAt=0,replyEndedUntil=0
 const boot=Date.now()
-function previewing(name='Codex'){return Date.now()<(previews.get(name)||0)}
+function previewing(name=codex.name){return Date.now()<(previews.get(name)||0)}
 function chatLine(){
  if(!chatSeen)return Date.now()-boot<4000?'Checking connection':'Extension offline'
  if(Date.now()-chatSeen>12000)return 'Connection lost'
@@ -57,11 +73,12 @@ function localPhases(){return live()?external:[]}
 function chatActivity(){return chatStatus()==='busy'}
 function cliActivity(){return localPhases().some(x=>x!=='permission')}
 function awaiting(){return localPhases().includes('permission')}
-const busy=name=>(live()&&!!activeJob(name))||previewing(name)||exaRack.pose.requester===name||(name==='Codex'&&(chatActivity()||cliActivity()))
+const busy=name=>!!window.nightRuns?.busy(name)||!!window.studioFindings?.some(j=>j.agent===name&&j.status==='running')||(live()&&!!activeJob(name))||previewing(name)||exaRack.pose.requester===name||(name==='Codex'&&(chatActivity()||cliActivity()))
 function signalText(){
  const bits=[];const scene=exaRack.pose
+ if(window.nightRuns?.label())bits.push(window.nightRuns.label())
  if(live()&&watchId)bits.push('Devin · Following session')
- if(scene.preview)bits.push(scene.requester+' · Exa replay'+(scene.point>.25?' · '+(scene.requester==='Codex'?(scene.finding?.film||'Page 19'):scene.requester==='Devin'?'Gone Girl':'Dunkirk'):''))
+ if(scene.preview)bits.push(scene.requester+' · Exa replay'+(scene.point>.25?' · '+(firstSeat(scene.requester)?(scene.finding?.film||'Page 19'):scene.requester==='Devin'?'Gone Girl':'Dunkirk'):''))
  else if(scene.active)bits.push(scene.requester+' · '+(window.exaStatusLabel?.()||'Exa'))
  else if(window.exaStatusLabel?.())bits.push(window.exaStatusLabel())
  const previewNames=names.filter(previewing)
@@ -87,7 +104,7 @@ function statusUI(){
   const hint=connectionHint()
   if(slot.textContent!==hint)slot.textContent=hint
   $('#tryMotion').disabled=busy(chosen)
-  $('#previewAll').disabled=names.every(busy)
+  $('#previewAll').disabled=team.every(p=>busy(p.name))
   const exa=$('#fetchExa')
   exa.disabled=exaRack.active
   if($('#vegasReplay'))$('#vegasReplay').disabled=exaRack.active
@@ -143,6 +160,10 @@ function codexSpeech(){
  if(speech.hasAttribute('data-live'))speech.style.top=max(speech.offsetHeight+12,parseFloat(speech.style.top))+'px'
 }
 function placeLabels(){
+ if(exaRack.pose.active&&firstSeat(exaRack.pose.requester))showSeat(exaRack.pose.requester)
+ else if(busy('Codex')&&!busy('ChatGPT'))showSeat('Codex')
+ else if(busy('ChatGPT')&&!busy('Codex'))showSeat('ChatGPT')
+ else showSeat(chosen)
  if(callerView&&exaRack.active)endChoice(false)
  exaRack.pinLabel()
  codexSpeech()
@@ -195,6 +216,7 @@ function replayWith(name){
  exaRack.toggle(name)
 }
 function focusDesk(name){
+ showSeat(name)
  endChoice(false)
  chosen=name
  if(dlg.open)dlg.close()
@@ -221,7 +243,7 @@ function endChoice(restore=true){
  ask.textContent=''
  document.body.classList.remove('passing-book')
  $('#exa').setAttribute('aria-pressed','false')
- for(const id of names)agentButton(id).setAttribute('aria-label',id)
+ for(const {name:id} of team)agentButton(id).setAttribute('aria-label',id)
  tip.style.display='none'
 }
 function chooseCaller(){
@@ -239,17 +261,17 @@ function chooseCaller(){
  ask.hidden=false
  ask.textContent='Who’s it for?'
  $('#exa').setAttribute('aria-pressed','true')
- for(const id of names)agentButton(id).setAttribute('aria-label','Replay a search with '+id)
+ for(const {name:id} of team)agentButton(id).setAttribute('aria-label','Replay a search with '+id)
 }
 function deskAction(name){if(callerView)replayWith(name);else board(name)}
 function board(name){
  if(names.includes(name))chosen=name
  panel('Agent desks','agents',`
-  <div class="row" id="agentTabs"></div>
-  ${local?'':'<div class="row"><button class="primary" id="connectWeb">Connections</button><button id="watchWeb">Watch desk</button></div><section id="latestNote" hidden></section>'}
+  <div class="row" id="agentTabs"></div><div class="seatModes" role="group" aria-label="Choose how to use this desk" id="seatModes" hidden></div>
+  ${local?'':'<small id="launchHint"></small><div class="providerActions"><a id="agentLink" target="_blank" rel="noopener noreferrer"></a><button id="connectWeb">Live setup</button></div><div class="row"><button id="yourTools">My tools</button><button id="automateDesk">Automations</button><button id="watchWeb">Watch desk</button></div><section id="latestNote" hidden></section>'}
   <small id="connection"></small>
   <details id="shared"><summary>Shared instructions</summary>
-   <textarea rows="3" maxlength="2500" id="rules" aria-label="Shared instructions" placeholder="What should all three agents know?"></textarea>
+   <textarea rows="3" maxlength="2500" id="rules" aria-label="Shared instructions" placeholder="What should your agents know?"></textarea>
    <small>These instructions go with every new task. Keep passwords and API keys out of this field.</small>
   </details>
   ${local?'<label id="researchChoice"><input type="checkbox" id="researchFirst"> Search with Exa first</label>':''}
@@ -280,9 +302,23 @@ function board(name){
    <small id="exaLink">Checking studio connection…</small>
   </details>
   </details>`)
- for(const n of names)add($('#agentTabs'),'button',n).onclick=()=>choose(n)
+ if(local)for(const n of names)add($('#agentTabs'),'button',n).onclick=()=>choose(n)
+ else window.seatPicker.mount($('#agentTabs'),$('#seatModes'),chosen,choose)
  if(!local){
-  $('#watchWeb').onclick=()=>{focusDesk(chosen);window.watchOffice?.(chosen)}
+  $('#automateDesk').onclick=()=>window.nightRuns.open(chosen)
+  const manual=add($('#setup'),'details','')
+  manual.id='manualReply'
+  manual.innerHTML='<summary>Show a reply from your chat</summary><textarea rows="3" maxlength="3000" aria-label="Paste a reply" placeholder="Paste a reply here…"></textarea><button class="wide">Show at desk</button><small>Only you see this pasted reply. It stays in this tab.</small>'
+  const replies=new Map(),field=manual.querySelector('textarea')
+  field.oninput=()=>replies.set(chosen,field.value)
+  manual.querySelector('button').onclick=()=>{
+   const reply=field.value.trim()
+   if(!reply){field.focus();return}
+   window.toolShelf.showReply(chosen,chosen,reply)
+  }
+  manual.restore=name=>{field.value=replies.get(name)||''}
+  $('#yourTools').onclick=()=>window.toolShelf.open($('#brief').value,chosen)
+  $('#watchWeb').onclick=()=>{if(!window.officeAccount?.signed()&&!window.officeAccount?.hasPair(chosen))return window.officeAccount?.open(chosen);focusDesk(chosen);window.watchOffice?.(chosen)}
   $('#connectWeb').onclick=()=>window.officeAccount?.open(chosen)
   window.officeAccount?.paint()
  }
@@ -297,7 +333,7 @@ function board(name){
   dlg.close();statusUI()
  }
  $('#tryMotion').onclick=()=>preview([chosen])
- $('#previewAll').onclick=()=>preview(names)
+ $('#previewAll').onclick=()=>preview(team.map(p=>p.name))
  $('#rules').value=storeData.rules
  $('#rules').oninput=e=>{storeData.rules=e.target.value;persist()}
  $('#brief').oninput=e=>{storeData[chosen]=e.target.value;persist()}
@@ -320,18 +356,20 @@ function board(name){
  choose(chosen);sync()
 }
 function choose(name){
+ showSeat(name)
  if(name!==chosen)$('#study').open=false
- $('#study').hidden=name!=='Codex'
+ $('#study').hidden=!firstSeat(name)
  $('#deakins').hidden=name!=='Codex'
- $('#extraStudy').hidden=name==='Codex'
- if(name!=='Codex'){
+ $('#extraStudy').hidden=firstSeat(name)
+ if(!firstSeat(name)){
   const ref=exaRack.references[name]
   $('#extraStudy p').textContent=ref.question+' '+ref.answer
   $('#extraStudy a').textContent=ref.title+' ↗'
   $('#extraStudy a').href=ref.url
  }
- chosen=name;$('#brief').value=storeData[name]||'';$('#brief').placeholder='What should '+name+' do?';$('#feedback').textContent=''
- for(const tab of $('#agentTabs').children){
+ chosen=name;$('#manualReply')?.restore(name);$('#brief').value=storeData[name]||'';$('#brief').placeholder='What should '+name+' do?';$('#feedback').textContent=''
+ if(!local)$('#agentTabs').markSeat(name)
+ else for(const tab of $('#agentTabs').children){
   const selected=tab.textContent===name
   tab.classList.toggle('sel',selected);tab.setAttribute('aria-pressed',String(selected))
  }
@@ -347,7 +385,6 @@ function current(){
 }
 function clearBrief(){storeData[chosen]='';$('#brief').value='';persist()}
 async function dispatch(){
- if(!local&&window.officeAccount&&!window.officeAccount.hasPair(chosen))return window.officeAccount.open(chosen)
  let j=current();if(!j||pending)return
  if(local&&$('#researchFirst').checked){
   if(!health.Exa||!health[chosen]){$('#feedback').textContent='Connect Exa and '+chosen+' first.';return}
@@ -388,7 +425,7 @@ function refresh(){
  }
  if(!local){
   $('#watchWeb').hidden=false
-  const note=$('#latestNote'),j=window.studioFinding
+  const note=$('#latestNote'),j=window.studioFindings?.find(j=>j.agent===chosen)||window.studioFinding
   note.hidden=!j||j.agent!==chosen
   if(!note.hidden&&note._job!==j){
    note._job=j;note.replaceChildren()
@@ -402,10 +439,11 @@ function refresh(){
    item.open=true
   }
  }
- $('#connection').textContent=!local?'Pair in Connections, then copy a brief to your agent chat. Searches run there. Previews use saved scenes.':copyMode()?'Copy the brief to run it in Claude Code.':!on?'Local companion offline. Showing the last saved tasks.':!health[chosen]?(chosen==='Devin'?'Connect Devin below.':'Sign in to the Codex CLI to continue.'):run?'Task in progress.':chosen+' is ready.'
+ $('#connection').textContent=!local?'Open a shortcut in My tools or pair this desk for live searches.':copyMode()?'Copy the brief to run it in Claude Code.':!on?'Local companion offline. Showing the last saved tasks.':!health[chosen]?(chosen==='Devin'?'Connect Devin below.':'Sign in to the Codex CLI to continue.'):run?'Task in progress.':chosen+' is ready.'
  $('#submit').disabled=pending||(!copyMode()&&local&&(!on||!health[chosen]||!!run))
- $('#submit').textContent=!local&&window.officeAccount&&!window.officeAccount.hasPair(chosen)?'Set up '+chosen:copyMode()?'Copy for '+chosen:'Start task'
- let box=$('#jobs'),all=[...(window.studioFinding?[window.studioFinding]:[]),...jobs,...storeData.drafts],serial=JSON.stringify(all)
+ $('#submit').textContent=copyMode()?'Copy for '+chosen:'Start task'
+ if(!local)window.officeAccount?.boardState?.(chosen)
+ let box=$('#jobs'),all=[...(window.nightRuns?.history()||[]),...(window.studioFindings||(window.studioFinding?[window.studioFinding]:[])),...jobs,...storeData.drafts],serial=JSON.stringify(all)
  if(box._serial===serial)return
  let open=new Set([...box.querySelectorAll('details[open]')].map(el=>el.id));box.replaceChildren();box._serial=serial
  add(box,'small','Task history and results · '+all.length)
@@ -430,7 +468,7 @@ function refresh(){
  }
  }
 }
-names.forEach(name=>agentButton(name).onclick=()=>deskAction(name))
+team.forEach(robot=>agentButton(robot.name).onclick=()=>deskAction(robot.name))
 if(local){
  sync();setInterval(sync,700)
  if(location.hash.startsWith('#brief='))try{
@@ -442,12 +480,13 @@ if(local){
 }
 resize();tick()
 const replayKey=new URLSearchParams(location.search).get('replay')
-const webWatch=!local&&new URLSearchParams(location.search).get('live')==='codex'
+const liveDeskName=names.find(n=>n.split(' ')[0].toLowerCase()===new URLSearchParams(location.search).get('live'))
+const webWatch=!local&&!!liveDeskName
 if(new URLSearchParams(location.search).get('notes')==='deakins'){
  focusDesk('Codex')
  board('Codex')
  $('#examples').open=true;$('#deakins').open=true;$('#deakins').scrollIntoView?.({block:'nearest'})
-}else if(webWatch)focusDesk('Codex')
+}else if(webWatch)focusDesk(liveDeskName)
 else if(replayKey==='deakins')replayVegas()
 else if(replayKey)replayWith(names.find(n=>n.split(' ')[0].toLowerCase()===replayKey))
 render(0)

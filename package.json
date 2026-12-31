@@ -1,8 +1,8 @@
 {
   "name": "night-shift",
-  "version": "0.1.0",
+  "version": "0.25.0",
   "private": true,
-  "description": "A voxel office for watching agent research with Exa.",
+  "description": "A voxel office for agent workflows, automation reports and research.",
   "type": "module",
   "engines": {
     "node": ">=22.13.0"
@@ -11,6 +11,7 @@
     "start": "node scripts/preview.mjs",
     "dev": "node scripts/preview.mjs",
     "test": "node --test worker/*.test.mjs scripts/*.test.mjs",
-    "build": "node scripts/build.mjs"
+    "build": "node scripts/build.mjs",
+    "verify": "node scripts/release.mjs"
   }
 }

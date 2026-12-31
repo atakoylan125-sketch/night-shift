@@ -2,7 +2,7 @@ import { createServer } from 'node:http'
 import { readFile, readdir } from 'node:fs/promises'
 import { extname } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { research } from '../worker/research.mjs'
+import { guestFiles } from './build.mjs'
 
 const root = new URL('../public/', import.meta.url)
 const hosted = 'https://night-shift.atakoylan.chatgpt.site/'
@@ -30,21 +30,17 @@ export function preview() {
     try {
       const path = req.url.split('?')[0]
       if (path === '/api/account' || path === '/api/exa-status') {
-        const result = await research(new Request('http://' + host + path), null)
-        return reply(result.status, 'application/json', await result.text())
+        return reply(200, 'application/json', JSON.stringify(path === '/api/account' ? {signedIn:false} : {phase:'offline'}))
       }
       if (path === '/signin-with-chatgpt') {
         res.writeHead(302, {Location: hosted + '?connect=1'})
         return res.end()
       }
-      if (path === '/' || path === '/index.html') {
-        const page = await readFile(new URL('../worker/studio.html', import.meta.url),'utf8')
-        return reply(200, 'text/html; charset=utf-8', page.replace('<title>Night Shift</title>', '<title>Night Shift · Guest preview</title>'))
-      }
-      const type = types[extname(path)]
-      if (!files.has(path) || !type) return reply(404, 'text/plain', 'Not found')
-      let data = await readFile(new URL(path.slice(1), root))
-      if (path === '/account.js') data = data.toString().replace('Sign in with ChatGPT ↗', 'Open the hosted office to sign in ↗')
+      const file = path === '/' ? 'index.html' : path.slice(1)
+      const type = types[extname(file)]
+      if ((file !== 'index.html' && !files.has(path)) || !type) return reply(404, 'text/plain', 'Not found')
+      const overrides = await guestFiles()
+      const data = overrides.get(file) ?? await readFile(new URL(file,root))
       return reply(200, type, data)
     } catch {
       return reply(500, 'text/plain', 'Preview file unavailable.')

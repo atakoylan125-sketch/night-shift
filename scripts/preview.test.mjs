@@ -20,3 +20,19 @@ test('Guest preview loads room assets and keeps credentials off localhost', asyn
   const signIn = await fetch(base + '/signin-with-chatgpt?return_to=bad', {redirect:'manual'})
   assert.equal(signIn.headers.get('location'),'https://night-shift.atakoylan.chatgpt.site/?connect=1')
 })
+
+test('Local requests use the same guest adapter as exported copies', async t=>{
+ const app=preview().listen(0,'127.0.0.1')
+ await once(app,'listening')
+ t.after(()=>app.close())
+ const base='http://127.0.0.1:'+app.address().port
+ for(const file of ['account.js','automations.js','signals.js']){
+  const r=await fetch(base+'/'+file+'?v=shift25')
+  assert.equal(r.status,200)
+  assert.doesNotMatch(await r.text(),/fetch\(|X-Night-Key|X-Night-Office/)
+ }
+ for(const path of ['/hooks','/api/automations','/mcp','/desk']){
+  assert.equal((await fetch(base+path,{method:'POST'})).status,405)
+ }
+ assert.equal((await fetch(base+'/api/automations')).status,404)
+})
