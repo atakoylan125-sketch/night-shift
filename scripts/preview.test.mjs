@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { once } from 'node:events'
 import { preview } from './preview.mjs'
+import { guestAssets } from './guest-links.mjs'
 
 test('Guest preview loads room assets and keeps credentials off localhost', async t => {
   const app = preview().listen(0, '127.0.0.1')
@@ -10,7 +11,7 @@ test('Guest preview loads room assets and keeps credentials off localhost', asyn
   const base = 'http://127.0.0.1:' + app.address().port
   const page = await (await fetch(base)).text()
   assert.match(page, /id="world"/)
-  for (const [,file] of page.matchAll(/(?:src|href)="([^"]+)"/g)) {
+  for (const file of guestAssets(page)) {
     assert.equal((await fetch(base + '/' + file, {method:'HEAD'})).status, 200, file)
   }
   const account = await fetch(base + '/api/account', {headers:{'oai-authenticated-user-id':'ignored'}})

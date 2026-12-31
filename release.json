@@ -1,5 +1,5 @@
 {
-  "version": 25,
+  "version": 26,
   "files": {
     "cloudflare-env.d.ts": "856e090c902917b4e1cebee0e08ea1d398fd01c3",
     "db/schema.ts": "a67a7a2f5cafa35951bee50af07ce61b8102caf9",
@@ -28,7 +28,7 @@
     "public/room.js": "56ca4a0598d511abf76655b84ad74e4f80c0f604",
     "public/seat-picker.js": "8bcfa1351e8b20564859637c52786798eb54c7a8",
     "public/signals.js": "a4afde35a8d20e28a0b3a6723da9bf46fcfcf380",
-    "public/style.css": "80143c03eba6062114f1b1fd562e8fe308f66bf9",
+    "public/style.css": "811e50ed4ef57df06a4988fe3245d4bd68e745ca",
     "public/tablet.js": "0439b6361cfbf0fcf8c69eb3a848ce6c4de0f5ae",
     "public/tools.js": "2d64df68c761e2c9078a93f074f7672b1d5effad",
     "public/winter.js": "5854fe6aa21f9329ad7a273a2a88a48d3124b09d",
@@ -42,6 +42,6 @@
     "worker/raw.d.ts": "079c0f832c5c92832eb67a957c2e1981c5b7f527",
     "worker/research.mjs": "4ec6153a48295ccce0d88648a029d5994fd9b42b",
     "worker/research.test.mjs": "1e9571e604f1109153c6ab766012df5a5650f3bc",
-    "worker/studio.html": "368d75c8fe9e6d5e01cbc5d348a8bce81b3f23d6"
+    "worker/studio.html": "8a7fc681920767781e2b0fd7355cef1f529fb349"
   }
 }

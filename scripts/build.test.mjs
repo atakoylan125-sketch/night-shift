@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { build } from './build.mjs'
+import { guestAssets } from './guest-links.mjs'
 
 test('Guest export works under a repository path without an account server',async t=>{
   const dir=await mkdtemp(join(tmpdir(),'night-shift-'))
@@ -12,7 +13,7 @@ test('Guest export works under a repository path without an account server',asyn
   await build(pathToFileURL(dir+'/'))
   const load=name=>readFile(join(dir,name),'utf8')
   const html=await load('index.html')
-  for(const [,file] of html.matchAll(/(?:src|href)="([^"?]+)/g))await access(join(dir,file))
+  for(const file of guestAssets(html))await access(join(dir,file.split('?')[0]))
   assert.match(await load('account.js'),/https:\/\/night-shift\.atakoylan\.chatgpt\.site/)
   assert.doesNotMatch(await load('signals.js'),/fetch\(/)
   assert.match(await load('agents.js'),/src="\.\/Night-Shift-Exa.mp4"/)

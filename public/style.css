@@ -4,9 +4,16 @@ body{margin:0;overflow:hidden;background:#121127;color:var(--cream);font-family:
 canvas{image-rendering:pixelated;display:block}#world{width:100vw;height:100dvh;touch-action:none}
 header,footer,#brand,#tools,#clock,nav,.views,.keys,#head,.row{display:flex;align-items:center}
 header,footer{position:fixed;justify-content:space-between;left:2.6vw;right:2.6vw;pointer-events:none}
-header{top:3.6vh}footer{bottom:3.5vh}
+header{top:3.6vh;gap:8px}footer{bottom:3.5vh}
 h1,h2{margin:0;font-size:clamp(21px,1.9vw,29px);font-weight:850;letter-spacing:-1px}
 #brand{gap:14px;text-shadow:0 2px 4px #100c22}
+#brand,#brand>div{min-width:0}
+.studio-title{display:flex;align-items:center;white-space:nowrap;gap:3px}
+#github{display:grid;place-items:center;pointer-events:auto;flex:none;width:34px;height:32px;color:#d4cfe9;border-radius:9px;transition:color .15s,background .15s}
+#github svg{width:20px;height:20px;fill:currentColor;stroke:none}
+#github:is(:hover,:focus-visible){background:#ffffff14;color:var(--mint)}
+#github:focus-visible{outline:2px solid var(--mint)}
+@media(max-width:650px){#github{width:30px;height:28px}#github svg{width:17px;height:17px}}
 #brand canvas{width:56px}#brand span{display:flex;gap:8px;align-items:center;color:#cdc9e3;font:500 14px system-ui;margin-top:3px}
 b{display:inline-block;background:var(--mint);box-shadow:0 0 9px #7afcc561;width:7px;height:7px;border-radius:50%}
 button,input{color:inherit;font:inherit}button{border:0;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;background:none;padding:0;transition:background .15s,transform .15s;pointer-events:auto}
@@ -187,6 +194,10 @@ dialog:has(#toolShelf){width:min(438px,93vw);background:linear-gradient(145deg,#
 #bubble{overflow-wrap:anywhere}
 @media(max-width:950px){#tools #account span,#myTools span{display:none}#tools #account,#tools #myTools{width:44px;padding:0}}
 @media(max-width:760px){#clock{display:none}}
+@media(min-width:651px) and (max-width:840px){
+ #brand{gap:8px}#brand canvas{width:40px}
+ #tools{gap:5px}#clock{padding:0 9px;gap:6px}
+}
 @media(max-width:650px){#tools #myTools,#tools #account{width:35px}#city{max-width:calc(100vw - 286px)}}
 @media(max-width:410px){#brand canvas{display:none}#city{max-width:calc(100vw - 241px)}}
 @media(max-width:365px){#tools #account{position:fixed;bottom:178px;left:14px}#city{max-width:85px}#content .row:has(#yourTools) button{font-size:13px;padding:10px 1px}}
