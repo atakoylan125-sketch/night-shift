@@ -73,6 +73,7 @@
     labels.forEach((n,i)=>link(apps,n,docs[i]))
     if(problem)feedback(problem)
     if(auth)button(box,'Reconnect',()=>connections(back),'wide')
+    if(window.webChat)button(box,'Use a web chat without installing',()=>window.webChat.show(chosen,draft),'wide')
     button(box,'Search with Exa only',()=>openTask(chosen,true),'wide')
    }
   }else{
@@ -153,14 +154,16 @@
    const running=!!activeJob(chosen)
    $('#personalLine').hidden=!(local&&info?.personalExa&&(research||only))
    submit.disabled=!only&&connecting
-   submit.textContent=running?'View active task':only?'Search with Exa':connecting?'Checking…':ready(chosen)?'Start task':'Connect '+label(chosen)
-   hint.textContent=running?'This desk has a task in progress.':only?'Free Exa search. Results open in this room.':ready(chosen)?(research?'Exa receives your question. Sources go to ':'This task goes to ')+label(chosen)+' on your computer. Your plan limits apply.':'Use a signed-in desktop agent, or try Exa on its own.'
+   submit.textContent=running?'View active task':only?'Search with Exa':connecting?'Checking…':ready(chosen)?'Start task':window.webChat?.paired(chosen)?'Use paired chat':'Connect '+label(chosen)
+   hint.textContent=running?'This desk has a task in progress.':only?'Free Exa search. Results open in this room.':ready(chosen)?(research?'Exa receives your question. Sources go to ':'This task goes to ')+label(chosen)+' on your computer. Your plan limits apply.':window.webChat?.paired(chosen)?'Your chat can collect this question and send back an Exa report.':'Use your desktop agent or choose a web chat for research.'
   }
   button(footer,only?'Use an agent':'Exa only',()=>openTask(chosen,!only))
   if(jobs.length||window.studioFindings?.length)button(footer,'Results',()=>openResult())
+  if(!local&&!only&&!info&&window.webChat)button(footer,'Use web chat',()=>window.webChat.show(chosen,area.value))
   button(footer,'Connections',()=>connections(only?'search':'task'))
   submit.onclick=()=>{
    if(activeJob(chosen))return openResult(chosen)
+   if(!only&&!ready(chosen)&&window.webChat?.paired(chosen))return window.webChat.show(chosen,area.value)
    if(!only&&!ready(chosen))return connections('task')
    const question=area.value.trim()
    if(!question){feedback('Write a question first.');area.focus();return}
@@ -196,13 +199,16 @@
    }catch{}
   }
   const tools=$('#resultActions');tools.replaceChildren()
-  if(j.active){
+  if(j.status==='running'&&!j.control){
+   button(tools,'Watch desk',()=>focusDesk(j.agent),'primary')
+  }else if(j.active){
    button(tools,'Watch desk',()=>focusDesk(j.agent),'primary')
    button(tools,'Stop',()=>j.control.abort())
   }else{
    if(j.answer)button(tools,'Copy answer',async()=>{try{await navigator.clipboard.writeText(j.answer);feedback('Copied.')}catch{feedback('Select the answer and copy it manually.')}})
    button(tools,j.error?'Edit task':'New task',()=>{if(j.error)draft=j.prompt;openTask(j.agent,j.error&&j.only)},'primary')
-   if(j.error)button(tools,'Connect',()=>connections('task'))
+   if(j.error&&window.webChat&&!info)button(tools,'Use web chat',()=>window.webChat.show(j.agent,j.prompt))
+   else if(j.error)button(tools,'Connect',()=>connections('task'))
   }
  }
  function openResult(name,id){
@@ -261,6 +267,7 @@
    update(j,sig.aborted?'Stopped':stage==='search'?'Search failed':'Task failed')
   }
  }
+ window.refreshReports=()=>{const id=$('#directResult')?.dataset.id;if(dlg.open&&id&&window.studioFindings?.some(s=>s.id===id))openResult(null,id)}
  window.openTask=openTask;window.openResult=openResult
  $('#newTask').onclick=()=>openTask(chosen,!info&&!auth)
  $('#account').onclick=()=>connections()
@@ -268,7 +275,7 @@
   available:()=>!!currentUser?.signedIn,signed:()=>!!currentUser?.signedIn,headers:()=>({}),hasPair:()=>false,checked:()=>false,
   async ready(){
    if(local)return {signedIn:false}
-   const r=await fetch('./api/account',{cache:'no-store',signal:AbortSignal.timeout(6500)})
+   const r=await fetch('./api/account',{headers:window.webChat?.headers(),cache:'no-store',signal:AbortSignal.timeout(6500)})
    if(!r.ok)throw Error('Account unavailable.')
    currentUser=await r.json();return currentUser
   }

@@ -32,7 +32,7 @@ if(!/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(id||'')||
 const out=resolve('night-shift-free')
 await mkdir(out)
 for(const sub of ['worker','public','drizzle'])await mkdir(join(out,sub))
-for(const name of ['free-office','service','desk','retention','research']){
+for(const name of ['free-office','service','desk','retention','research','inbox']){
  await copyFile(join(root,'worker',name+'.mjs'),join(out,'worker',name+'.mjs'))
 }
 for(const name of await readdir(join(root,'drizzle'))){

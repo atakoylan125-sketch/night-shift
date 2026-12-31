@@ -1,4 +1,4 @@
-// Remote clients get a single, write-only desk for one shift. No access to
+// Legacy codes are write-only. New pairs may collect one addressed question at a time. No access to
 // other jobs, browser sessions, agent accounts, search keys or billing.
 // Keep existing offsets stable for issued grants. ChatGPT has its own credentials.
 export const desks=['Codex','Claude Code','Devin','ChatGPT']
@@ -17,12 +17,13 @@ export async function account(r,b,user,folder,temporary=false){
  if(r.method==='GET'){
   const pairs=await Promise.all(desks.map(async(name,i)=>{
    const p=await get(b,deskKey(folder,i))
-   return p?.until>Date.now()?{name,until:p.until,seen:p.seen||0}:null
+   return p?.until>Date.now()?{name,until:p.until,seen:p.seen||0,inbox:!!p.inbox,issued:p.issued}:null
   }))
   return json(temporary?{signedIn:false,temporary:true,pairs:pairs.filter(Boolean)}:
    {signedIn:true,scope:await scope(user),pairs:pairs.filter(Boolean)})
  }
  if(r.method!=='POST'||!sameOrigin(r)||r.headers.get('X-Studio')!=='account')return json({error:'Reopen your desk and try again.'},403)
+ if(r.headers.has('X-Office-Scope')&&r.headers.get('X-Office-Scope')!==(user?await scope(user):'guest'))return json({error:'Your office changed.'},409)
  if(!['issue','revoke'].includes(url.searchParams.get('action')))return json({error:'Unknown action.'},400)
  const i=desks.indexOf(url.searchParams.get('desk'))
  if(i<0)return json({error:'Unknown desk.'},400)
@@ -32,13 +33,16 @@ export async function account(r,b,user,folder,temporary=false){
   if(!prev?.id)return json({revoked:true})
   if(!await b.put(key,'{}',{onlyIf}))return json({error:'Desk changed. Reload and try again.'},409)
   if(prev?.id)await b.delete(ref(prev.id))
+  await b.delete(folder+'question-'+i+'.json')
   return json({revoked:true})
  }
  if(prev?.issued>Date.now()-3000)return json({error:'Wait a few seconds and try again.'},429)
  const code=crypto.randomUUID().replaceAll('-',''),id=await digest(code)
- const issued=Date.now(),until=issued+shift
- if(!await b.put(key,JSON.stringify({id,issued,until}),{onlyIf}))return json({error:'Desk changed. Reload and try again.'},409)
- await b.put(ref(id),JSON.stringify({folder,i,until}))
+ const inbox=url.searchParams.get('receive')==='1'
+ if(inbox&&r.headers.get('X-Office-Scope')!==(user?await scope(user):'guest'))return json({error:'Your office changed.'},409)
+ const issued=Date.now(),until=issued+(inbox&&url.searchParams.get('remember')==='1'?30*86400000:shift)
+ if(!await b.put(key,JSON.stringify({id,issued,until,inbox}),{onlyIf}))return json({error:'Desk changed. Reload and try again.'},409)
+ await b.put(ref(id),JSON.stringify({folder,i,until,inbox}))
  if(prev?.id)await b.delete(ref(prev.id))
  return json({code,until})
 }
@@ -50,5 +54,5 @@ export async function resolve(b,code){
  const f=await b.get(key),pair=await f?.json()
  if(!pair||pair.id!==id||!(pair.until>Date.now()))return null
  const markSeen=async()=>pair.seen||await b.put(key,JSON.stringify({...pair,seen:Date.now()}),{onlyIf:{etagMatches:f.etag}})
- return {folder,desk:desks[i],id,markSeen}
+ return {folder,desk:desks[i],id,markSeen,inbox:!!pair.inbox&&!!grant.inbox}
 }

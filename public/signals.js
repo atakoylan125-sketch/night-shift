@@ -14,7 +14,7 @@
   if(label)label.textContent=connected?'Studio ready for Exa signals':'Studio signal unavailable'
  }
  function handle(snapshot){
-  const initial=firstSnapshot;firstSnapshot=false
+  const initial=firstSnapshot&&!watch;firstSnapshot=false
   const rows=snapshot.signals||(snapshot.run?[snapshot]:[])
   const next=new Map(rows.map(s=>[s.run,s]))
   const findings=rows.map(s=>({id:s.run,agent:s.requester,created:s.at,prompt:s.question||'Exa web search',
@@ -37,6 +37,7 @@
   current=next
   if(!changed)return
   window.studioFindings=findings
+  window.webChat?.received(rows)
   window.studioFinding=findings[0]
   const lead=rows.find(s=>s.phase==='start')||rows[0]
   lastPhase=lead?.phase||''

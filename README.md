@@ -19,6 +19,12 @@ A snowy voxel office by Ata Koylan. Take a coffee back to your desk, turn on the
 
 The shared GPT / Codex desk runs Codex locally. A browser sign-in alone cannot launch a desktop agent. The optional personal Exa key is set in the local companion and requires an explicit choice on each search. Never commit tokens, keys or pairing messages.
 
+### Use a web chat without a download
+
+Open **Agents → Use web chat**. Choose ChatGPT, Codex, Claude Code or Devin in a client that supports the required tools. Connect Night Shift and Exa there and follow the private pairing instructions for that desk. Never share the pairing message.
+
+Send a short research question in the office. If your chat is idle, use **Copy request** and send it to the paired chat. Alternatively, send **Copy pickup request** to your chat first, then submit the question within 20 seconds. The chat must call `take_research_task` to collect it. A pending question expires after five minutes. Watch the desk for the agent’s search reports.
+
 ## Make it yours
 
 [**Fork Night Shift**](https://github.com/atakoylan125-sketch/night-shift/fork) for an editable copy, or use **Code → Download ZIP**. Change the dialogue in [app.js](public/app.js), furniture in [room.js](public/room.js) and film art in [public/](public/).
@@ -66,6 +72,7 @@ Place a trusted identity gateway in front of the Worker. Strip incoming `oai-aut
 | --- | --- |
 | `/desk` | Paired MCP reporting with `report_exa_search` |
 | `/mcp` | Authenticated studio tools |
+| `/api/question` | Submit or cancel a question for the paired chat |
 | `/api/privacy` | Same-origin deletion for the current office |
 
 ### Published source

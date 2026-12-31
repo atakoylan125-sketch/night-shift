@@ -17,7 +17,7 @@ export function busy(request,path,now=Date.now()){
 }
 export async function service(request,env,ctx){
  const path=new URL(request.url).pathname
- if(!['/desk','/mcp','/api/account','/api/exa-status','/api/exa-watch','/api/privacy'].includes(path))
+ if(!['/desk','/mcp','/api/account','/api/question','/api/exa-status','/api/exa-watch','/api/privacy'].includes(path))
   return new Response('Not found',{status:404})
  const fail=(error,status=503)=>Response.json({error},{status,headers:{'Cache-Control':'no-store','Retry-After':'60'}})
  if(!env.DB)return fail('Live storage is unavailable. Try again later.')

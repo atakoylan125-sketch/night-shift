@@ -5,7 +5,7 @@ export const day=86400000, shift=day/3, inactive=90*day, historyTTL=3*day
 const legacyEnd=Date.UTC(2027,0,3)
 const idFor=key=>scope('shift:'+key)
 const expiry=(key,value,now)=>key.endsWith('/watch.json')?value.at+45000:
-  Math.min(value.until??((value.at??now)+shift),now+shift)
+  Math.min(value.until??((value.at??now)+shift),now+(value.inbox===true?30*day:shift))
 const object=row=>row&&({etag:row.etag,customMetadata:{channel:row.channel},json:async()=>JSON.parse(row.payload)})
 export function shortStore(db,legacy){
  const sql=(q,...args)=>db.prepare(q).bind(...args)
@@ -104,6 +104,7 @@ export async function erase(req,db,store){
    await store.delete(key)
    const id=(await pair?.json())?.id
    if(id)await store.delete('grants/'+id+'.json')
+   await store.delete(folder+'question-'+i+'.json')
    await store.delete(folder+(i?'search-'+i+'.json':'search.json'))
   }
   await store.delete(folder+'watch.json')

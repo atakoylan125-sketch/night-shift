@@ -276,3 +276,16 @@ dialog:has(:is(#directTask,#directSetup,#directResult)){width:min(510px,94vw);pa
 #sourceList.searchResults .source small{font-weight:500;line-height:1.25;margin-top:3px}
 #sourceList.searchResults p{font-size:14px;line-height:1.5;margin:3px 0;padding-bottom:12px;overflow-wrap:anywhere;border-bottom:1px solid var(--edge)}
 #resultActions button{min-width:104px}
+
+#webChat p,#webChat small{line-height:1.45;overflow-wrap:anywhere}
+#webChat textarea{width:100%;margin-top:12px;font-size:1rem}
+#webChat label{display:flex;align-items:center;gap:8px;font-size:14px;margin-top:12px}
+#webChat label input{flex:none;width:18px;height:18px}
+#webChat a{color:var(--mint);display:inline-block;margin-top:10px}
+#webChat .primary{font-size:16px}
+#webChat details{border-block:1px solid var(--edge);padding:12px 0}
+#webChat summary{cursor:pointer;font-weight:650}
+#chatInfo:empty{display:none}
+
+#webChat .row .sel{color:var(--mint);border-color:var(--mint)}
+#webChat details{margin-top:10px}

@@ -20,7 +20,7 @@ function setup(){
  }
  const send=async(path,body,headers={})=>{
   const r=await service(new Request(origin+path,{headers:{origin,...headers},method:body?'POST':'GET',body:body&&JSON.stringify(body)}),{DB})
-  const json=await r.json()
+  const json=r.body?await r.json():{}
   return {status:r.status,...json}
  }
  const desk=(token,phase,extra={})=>send('/desk',{jsonrpc:'2.0',id:2,method:'tools/call',params:{name:'report_exa_search',arguments:{code:token,phase,...extra}}})
@@ -106,4 +106,73 @@ test('Independent copies reject forwarded account identity',async()=>{
  assert.equal((await req('/mcp')).status,404)
  assert.equal((await req('/hooks')).status,404)
  await free.scheduled({},{DB})
+})
+for(const name of ['ChatGPT','Codex','Devin','Claude Code']){
+ test(name+' can collect one consented question once, with no fake start',async()=>{
+  const {send,desk,sqlite}=setup()
+  const tab={'X-Studio-Tab':'d'.repeat(64),'X-Studio':'account','X-Office-Scope':'guest'}
+  const path='/api/account?action=issue&receive=1&remember=1&desk='+encodeURIComponent(name)
+  const {code,until}=await send(path,{},tab)
+  assert.ok(until>Date.now()+29*day)
+  const pair=(await send('/api/account',null,tab)).pairs[0]
+  assert.equal(pair.inbox,true)
+  const q={action:'send',desk:name,question:'A short film question',pair:pair.issued}
+  const h={...tab,'X-Studio':'question','X-Office-Scope':'guest'}
+  const sendTask=()=>send('/api/question',q,h)
+  const take=async key=>(await send('/desk',{jsonrpc:'2.0',id:1,method:'tools/call',params:{name:'take_research_task',arguments:{code:key}}})).result
+  assert.equal((await sendTask()).status,409)
+  await desk(code,'check')
+  assert.equal((await send('/api/question',q,{...h,origin:'https://other.invalid'})).status,403)
+  assert.equal((await send('/api/question',q,{...h,'X-Studio-Tab':'e'.repeat(64)})).status,409)
+  const item=await sendTask()
+  assert.equal(item.status,200)
+  assert.equal((await sendTask()).status,409)
+  assert.equal((await send('/api/exa-status',null,tab)).phase,'idle')
+  assert.equal((await take('e'.repeat(32))).isError,true)
+  const results=await Promise.all([take(code),take(code)])
+  assert.equal(results.filter(r=>r.content[0].text.includes(q.question)).length,1)
+  assert.equal((await send('/api/exa-status',null,tab)).phase,'idle')
+  const next=await sendTask()
+  assert.equal((await send('/api/question',{action:'cancel',desk:name,id:item.id},h)).status,409)
+  assert.equal((await send('/api/question',{action:'cancel',desk:name,id:next.id},h)).status,200)
+  assert.match((await take(code)).content[0].text,/No waiting/)
+  await sendTask()
+  sqlite.prepare('UPDATE short_lived SET expires=0 WHERE expires<?').run(Date.now()+6*60000)
+  assert.match((await take(code)).content[0].text,/No waiting/)
+  await sendTask()
+  await send('/api/account?action=revoke&desk='+encodeURIComponent(name),{},tab)
+  assert.equal((await take(code)).isError,true)
+ })
+}
+test('Only the signed-in sender can collect a native prompt, legacy codes stay write-only',async()=>{
+ const {send}=setup()
+ const user={'oai-authenticated-user-id':'member','X-Studio':'question','X-Office-Scope':await scope('member')}
+ const {code}=await send('/api/account?action=issue&desk=ChatGPT',{},{...user,'X-Studio':'account','X-Office-Scope':'guest'})
+ const task={action:'send',native:true,question:'Find a film source',desk:'ChatGPT'}
+ assert.equal((await send('/api/question',task,user)).status,200)
+ const take=(path,args,auth)=>send(path,{jsonrpc:'2.0',id:1,method:'tools/call',params:{name:'take_research_task',arguments:args}},auth)
+ assert.equal((await take('/desk',{code})).result.isError,true)
+ assert.equal((await take('/mcp',{requester:'ChatGPT'})).result.isError,true)
+ assert.match((await take('/mcp',{requester:'ChatGPT'},{'oai-authenticated-user-id':'other'})).result.content[0].text,/No waiting/)
+ assert.match((await take('/mcp',{requester:'ChatGPT'},user)).result.content[0].text,/Find a film source/)
+})
+test('An open chat receives a single on-demand question and idle pickup times out',async()=>{
+ const {pickup}=await import('./inbox.mjs')
+ const {DB,send}=setup()
+ const user={'oai-authenticated-user-id':'member','X-Studio':'question','X-Office-Scope':await scope('member')}
+ const asked={action:'send',native:true,question:'An on-demand question',desk:'ChatGPT'}
+ let waits=0
+ const take=()=>pickup({args:{requester:'ChatGPT',wait:true},b:shortStore(DB),folder:'studio/member/',user:'member',external:false,result:text=>text,
+  pause:async ms=>{assert.equal(ms,2500);if(++waits===1)assert.equal((await send('/api/question',asked,user)).status,200)}})
+ assert.equal(JSON.parse(await take()).question,asked.question)
+ assert.equal(waits,1)
+ assert.match(await take(),/No waiting/)
+ assert.equal(waits,9)
+})
+test('Old browser identity cannot send or cancel a task after changing accounts',async()=>{
+ const {send}=setup()
+ const user={'oai-authenticated-user-id':'another','X-Studio':'question','X-Office-Scope':await scope('member')}
+ for(const action of ['send','cancel']){
+  assert.equal((await send('/api/question',{action,native:true,desk:'ChatGPT',question:'Test'},user)).status,409)
+ }
 })

@@ -1,3 +1,4 @@
+import {inbox,pickup,pickupTool} from './inbox.mjs'
 const activeWindow=8*3600000
 const channel=(folder,desk)=>folder+(desk==='Codex'?'search.json':'search-'+desks.indexOf(desk)+'.json')
 async function snapshot(bucket,folder,archived=false,all=false){
@@ -48,6 +49,7 @@ export async function research(request,bucket,db,cleanup){
  const tab=request.headers.get('X-Studio-Tab')
  const temporary=!user&&path.startsWith('/api/')&&/^[0-9a-f]{64}$/.test(tab||'')
  if(temporary)folder='temporary/'+await scope('tab:'+tab)+'/'
+ if(path==='/api/question')return inbox(request,bucket,folder,user,temporary)
  if(path==='/api/account')return account(request,bucket,user,folder,temporary)
  if(!external)return localRequest()
  return rpc()
@@ -87,7 +89,7 @@ export async function research(request,bucket,db,cleanup){
  if(method==='initialize')return ok({protocolVersion:params?.protocolVersion||'2025-06-18',capabilities,serverInfo:{name:'night-shift',title:'Night Shift',version:'1.0.1'}})
  if(method.startsWith('notifications/'))return new Response(null,{status:202})
  if(method==='ping')return ok({})
- if(method==='tools/list')return ok({tools:[...(external?remote:tools),...(!external&&cleanup?[cleanupTool]:[])]})
+ if(method==='tools/list')return ok({tools:[...(external?remote:tools),pickupTool(external),...(!external&&cleanup?[cleanupTool]:[])]})
  if(method!=='tools/call')return err(-32601,'Unknown method')
  const result=(text,isError=false)=>ok({content:[{type:'text',text}],isError})
  if(params?.name==='clean_expired_records'){
@@ -95,6 +97,7 @@ export async function research(request,bucket,db,cleanup){
   const ok=await cleanup()
   return result(ok?'Expired record cleanup completed.':'Cleanup needs a retry.',!ok)
  }
+ if(params?.name==='take_research_task')return pickup({args:params.arguments,b:bucket,external,folder,user,result})
  if(!bucket)return result('Studio storage unavailable.',true)
  let grant
  if(external){

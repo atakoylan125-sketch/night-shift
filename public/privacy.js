@@ -1,7 +1,7 @@
 ;(()=>{
  const button=document.getElementById('erase'),info=document.getElementById('scope'),status=document.getElementById('status')
  const get=(type,k)=>{try{return window[type].getItem(k)||''}catch{return ''}}
- const device=get('localStorage','night-office-v1'),tab=get('sessionStorage','night-shift-tab-v1')
+ const device=get('localStorage','night-office-v1'),tab=get('sessionStorage','night-shift-tab-v1')||(()=>{try{const saved=JSON.parse(get('localStorage','night-shift-remember-v1'));return saved?.until>Date.now()?saved.tab:''}catch{return ''}})()
  const headers=tab?{'X-Studio-Tab':tab}:{}
  async function identity(){
   if(location.origin==='http://127.0.0.1:48764')return {signedIn:false}
@@ -31,7 +31,7 @@
     }
     const keys=['night-agent','night-local','night-companion','night-usage-Codex','night-usage-Devin','night-usage-Claude Code','night-shift-city-v1','gece-fm','gece-desk-lines-v1','gece-coffee-lines-v2','nightshift-tools-v1:'+id,'nightshift-gpt-v1:'+id]
     if(user.signedIn)keys.push('desk-'+id)
-    else keys.push('night-office-v1','night-shift-tab-v1')
+    else keys.push('night-shift-remember-v1','night-office-v1','night-shift-tab-v1')
     for(const key of keys)for(const type of ['localStorage','sessionStorage'])window[type].removeItem(key)
     localStorage.setItem('night-erased',String(Date.now()))
     localStorage.removeItem('night-erased')
